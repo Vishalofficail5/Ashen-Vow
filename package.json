@@ -1,0 +1,27 @@
+{
+  "name": "ashen-vow",
+  "version": "1.0.0",
+  "description": "A third-person sword duel at Cinderfall Keep",
+  "directories": {
+    "test": "tests"
+  },
+  "scripts": {
+    "test": "node tests/duel.mjs && node build.mjs --test && node tests/play.cjs",
+    "build": "node build.mjs",
+    "start": "python -m http.server 3000 --bind 0.0.0.0 --directory dist"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "@fontsource/cinzel": "^5.3.1",
+    "@fontsource/crimson-pro": "^5.3.1",
+    "esbuild": "^0.28.2",
+    "three": "^0.180.0"
+  },
+  "devDependencies": {
+    "playwright": "^1.66.1",
+    "prettier": "^3.10.3"
+  }
+}
