@@ -1,18 +1,20 @@
 import * as T from 'three'
 import { clamp, cos, sin, PI, rand, max, min, mix, hypot } from './mesh.js'
-import { camera, scene, ready, draw, skyDome, U, renderer, resize, software } from './render.js'
+import { camera, canvas, draw, U } from './render.js'
 import { architecture, obstacles } from './world.js'
 import { knight } from './knight.js'
 import { flamesFX, effects, burst, luminous, trail } from './effects.js'
 import { Duel } from './duel.js'
 import * as sound from './sound.js'
 
-const $ = (id) => document.getElementById(id)
-const game = new Duel(obstacles, event)
-const keys = new Set(),
-  pad = { x: 0, y: 0 }
-let awakened = false,
+import { display, events, quit } from './desktop.js'
+import { paint } from './hud.js'
+import { writeFileSync } from 'node:fs'
+const game = new Duel(obstacles, event),
+  keys = new Set()
+let message = '',
   paused = false,
+  running = true,
   shake = 0,
   pain = 0,
   stop = 0,
@@ -31,10 +33,10 @@ let glow,
   combat = 0,
   started = false
 const input = { x: 0, y: 0, guard: false, attack: false, sprint: false }
-const mobile = matchMedia('(pointer:coarse), (max-width:690px)').matches
+
 const profile = new T.Vector3()
 function say(text, duration = 1.34) {
-  $('message').textContent = text
+  message = text
   messageTime = duration
 }
 function event(ev, dmg) {
@@ -86,14 +88,7 @@ function event(ev, dmg) {
       burst(a.x, 0.5, a.z, 16, 3, 0.61)
       break
     case 'cut':
-      $('damage').textContent = '−' + dmg
-      $('damage').animate(
-        [
-          { opacity: 1, transform: 'translateY(0)' },
-          { opacity: 0, transform: 'translateY(-38px)' },
-        ],
-        550,
-      )
+      say('−' + dmg, 0.4)
       shake = dmg > 36 ? 0.076 : 0.04
       stop = 0.045
       burst(b.x + 0.24 * sin(b.yaw), 1.38, b.z - 0.41 * cos(b.yaw), 37, 2, 1.23)
@@ -115,205 +110,49 @@ function event(ev, dmg) {
       break
   }
 }
-function resetInput() {
+
+function menu() {
+  paused = true
   keys.clear()
-  pad.x = pad.y = 0
-  stickID = null
-  drag = null
-  game.queued = ''
-  $('nub').style.transform = ''
 }
-function menu(show = true) {
-  if (!started) return
-  if (game.ending && game.elapsedEnd < 1.26) return
-  paused = show
-  resetInput()
-  $('overlay').hidden = !show
-  $('hud').style.opacity = show ? 0 : 1
-  $('hud').inert = show
-  if (!show) {
-    last = performance.now()
+function key(code, down) {
+  if (!down) {
+    keys.delete(code)
     return
   }
-  let end = game.ending,
-    won = end === 'won'
-  $('heading').textContent = end ? (won ? 'Victory' : 'Fallen') : 'Paused'
-  $('sub').textContent = end
-    ? won
-      ? 'The bridge is clear.'
-      : 'The guard held the bridge.'
-    : 'Defeat the guard on the bridge.'
-  $('tip').textContent = won
-    ? 'Duel won in ' + game.time.toFixed(1) + ' seconds  ·  ' + game.player.flasks + ' flasks left'
-    : mobile
-      ? 'Push the stick fully to sprint. Guard and tap Slash to bash.'
-      : 'Guard just before impact to parry. Attack while sprinting to dash, or while guarding to bash.'
-  $('resume').hidden = !!end
-  $('controls').hidden = !!end
-  $('retry').textContent = end ? (won ? 'Fight again' : 'Rise again') : 'Restart duel'
-}
-function restart() {
-  game.reset()
-  combat = shake = pain = stop = flash = messageTime = lastStep = 0
-  menu(false)
-}
-function press(code) {
-  sound.wake()
-  if (code === 'KeyM') {
-    mute()
+  if (code === 67) {
+    running = false
     return
   }
-  if (code === 'Escape' || code === 'KeyP') {
-    if (!game.ending) menu(!paused)
+  if (code === 16) {
+    sound.toggle()
     return
   }
   if (paused) {
-    if (code === 'Enter' && !document.activeElement?.matches('button')) {
-      if (game.ending) restart()
-      else menu(false)
-    }
+    if (code === 17 || (code === 40 && game.ending)) {
+      game.reset()
+      combat = shake = pain = stop = messageTime = lastStep = 0
+      paused = false
+    } else if (!game.ending && (code === 40 || code === 41)) paused = false
+    return
+  }
+  if (code === 41) {
+    menu()
     return
   }
   keys.add(code)
-  const action = { KeyJ: 'attack', Space: 'roll', KeyR: 'heal', KeyQ: 'lock' }[code]
+  const action = { 13: 'attack', 44: 'roll', 21: 'heal', 20: 'lock' }[code]
   if (action) game.push(action)
-}
-function mute() {
-  sound.toggle()
-  $('audio').classList.toggle('muted', !sound.enabled)
-  $('audio').setAttribute('aria-pressed', String(sound.enabled))
-}
-$('audio').onclick = mute
-$('pause').onclick = () => menu()
-$('resume').onclick = () => menu(false)
-$('flask').onclick = () => {
-  sound.wake()
-  game.push('heal')
-}
-$('retry').onclick = restart
-for (const x of document.querySelectorAll('button')) x.addEventListener('pointerdown', () => x.blur())
-window.addEventListener('keydown', (e) => {
-  if (e.altKey || e.ctrlKey || e.metaKey) return
-  if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault()
-  if (!e.repeat) {
-    awaken()
-    press(e.code)
-  }
-})
-addEventListener('keyup', (e) => keys.delete(e.code))
-addEventListener('blur', () => {
-  if (!paused && started && !game.ending && game.time > 1) menu()
-})
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden && !game.ending) menu()
-})
-addEventListener('contextmenu', (e) => e.preventDefault())
-$('view').onpointerdown = (e) => {
-  if (paused) return
-  sound.wake()
-  if (e.pointerType !== 'touch') {
-    if (e.button === 0) press('KeyJ')
-    if (e.button === 2) press('KeyK')
-    if (e.button === 1) press('KeyQ')
-  }
-  drag = {
-    x: e.clientX,
-    y: e.clientY,
-    id: e.pointerId,
-    canOrbit: e.pointerType === 'touch' || e.button === 0,
-  }
-  $('view').setPointerCapture(e.pointerId)
-}
-addEventListener('pointermove', (e) => {
-  // A second mouse button during a hold is reported as a pointer move.
-  if (drag && drag.id === e.pointerId && e.pointerType === 'mouse' && !paused) {
-    if (e.button === 0 && e.buttons & 1) press('KeyJ')
-    if (e.button === 2 && e.buttons & 2) press('KeyK')
-    if (!(e.buttons & 1)) keys.delete('KeyJ')
-    if (!(e.buttons & 2)) keys.delete('KeyK')
-  }
-  if (!drag || drag.id !== e.pointerId || !drag.canOrbit || paused || game.locked) return
-  game.orbit((drag.x - e.clientX) * 0.0046, (e.clientY - drag.y) * 0.0035)
-  drag.x = e.clientX
-  drag.y = e.clientY
-})
-function up(e) {
-  if (drag?.id === e.pointerId) drag = null
-  if (e.pointerType !== 'touch') {
-    if (!(e.buttons & 1)) keys.delete('KeyJ')
-    if (!(e.buttons & 2)) keys.delete('KeyK')
-  }
-}
-addEventListener('pointerup', up)
-addEventListener('pointercancel', up)
-for (let b of document.querySelectorAll('#touch button')) {
-  b.onpointerdown = (e) => {
-    b.setPointerCapture(e.pointerId)
-    press(b.dataset.key)
-  }
-  b.onlostpointercapture = () => keys.delete(b.dataset.key)
-}
-function moveStick(e) {
-  if (e.pointerId !== stickID) return
-  const box = $('stick').getBoundingClientRect(),
-    r = box.width / 2
-  let x = e.clientX - box.left - r,
-    y = box.top + r - e.clientY
-  let norm = max(r * 0.7, hypot(x, y))
-  pad.x = x / norm
-  pad.y = y / norm
-  $('nub').style.transform = 'translate(' + pad.x * 60 + '%,' + -pad.y * 60 + '%)'
-}
-$('stick').onpointerdown = (e) => {
-  sound.wake()
-  stickID = e.pointerId
-  $('stick').setPointerCapture(stickID)
-  moveStick(e)
-}
-$('stick').onpointermove = moveStick
-$('stick').onlostpointercapture = () => {
-  pad.x = pad.y = 0
-  stickID = null
-  $('nub').style.transform = ''
 }
 function readInput(dt) {
   const held = (k) => Number(keys.has(k))
-  input.x = held('KeyD') - held('KeyA') + pad.x
-  input.y = held('KeyW') - held('KeyS') + pad.y
-  input.guard = keys.has('KeyK')
-  input.attack = keys.has('KeyJ')
-  input.sprint = keys.has('ShiftLeft') || keys.has('ShiftRight') || hypot(pad.x, pad.y) > 0.96
-  const yawStep = held('ArrowLeft') - held('ArrowRight'),
-    tilt = held('ArrowDown') - held('ArrowUp')
-  if (yawStep || tilt) game.orbit(yawStep * dt * 2.31, tilt * dt * 0.83)
-}
-function hud() {
-  let a = game.player,
-    b = game.boss
-  $('hp').style.width = (100 * a.hp) / a.maxHP + '%'
-  $('sp').style.width = a.sp + '%'
-  profile.set(b.x, 2.36, b.z).project(camera)
-  for (const id of ['boss', 'damage']) {
-    const el = $(id)
-    el.style.left = 50 * (profile.x + 1) + '%'
-    el.style.top = Math.max(12, 50 * (1 - profile.y)) + '%'
-    el.style.visibility = profile.z < 1 && b.hp ? 'visible' : 'hidden'
-  }
-  $('bossHP').style.width = (100 * b.hp) / b.maxHP + '%'
-  $('count').textContent = a.flasks
-  $('flask').style.filter = a.flasks ? '' : 'grayscale(1) brightness(.63)'
-  $('hud').classList.toggle('fighting', game.active)
-  $('message').style.opacity = messageTime > 0 ? 1 : 0
-  $('target').style.display = 'none'
-  if (game.locked && b.hp) {
-    profile.set(b.x, 1.31, b.z).project(camera)
-    if (profile.z < 1 && profile.z > 0) {
-      $('target').style.display = 'block'
-      $('target').style.left = 50 * (profile.x + 1) + '%'
-      $('target').style.top = 50 * (1 - profile.y) + '%'
-    }
-  }
-  $('pain').style.opacity = max(pain, a.hp <= 28 ? 0.3 : 0)
+  input.x = held(7) - held(4)
+  input.y = held(26) - held(22)
+  input.guard = keys.has(14)
+  input.attack = keys.has(13)
+  input.sprint = keys.has(225) || keys.has(229)
+  if (held(80) || held(79) || held(81) || held(82))
+    game.orbit((held(80) - held(79)) * dt * 2.31, (held(81) - held(82)) * dt * 0.83)
 }
 function frame(dt) {
   const a = game.player,
@@ -379,15 +218,11 @@ function frame(dt) {
   pain = max(0, pain - dt * 1.57)
   flash = max(0, flash - dt * 1.73)
   messageTime -= dt
-  hud()
+
   effects(t, dt)
-  draw()
+
   if (game.elapsedEnd >= 1.26 && !paused) menu()
 }
-let last = 0,
-  slow = 0,
-  fast = 0,
-  quality = 1
 function simulate(dt) {
   readInput(dt)
   let left = dt
@@ -398,85 +233,57 @@ function simulate(dt) {
     left -= h
   }
 }
-function awaken() {
-  if (!started || awakened) return
-  awakened = true
-  last = performance.now()
-  if (!__TEST__) requestAnimationFrame(loop)
-}
-addEventListener('pointerdown', awaken, { capture: true })
-function loop(ms) {
-  requestAnimationFrame(loop)
-  if (paused || document.hidden) return
-  let elapsed = (ms - last) / 1000
-  last = ms
-  if (elapsed < 0) return
-  slow = elapsed > 0.047 ? slow + 1 : 0
-  fast = elapsed < 0.022 ? fast + 1 : 0
-  if (slow > 12 && quality > 0.56) {
-    quality = max(0.55, quality - 0.15)
-    resize(quality)
-    slow = 0
+architecture()
+flamesFX()
+player = knight()
+boss = knight(true)
+for (let m of [player, boss]) m.root.traverse((o) => o.layers.set(2))
+swordTrail = trail(player.blade, false)
+bossTrail = trail(boss.blade, true)
+glow = luminous(3.56, [1, 0.235, 0.014])
+eye = luminous(1.11, [1, 0.22, 0.023])
+aura = luminous(2.42, [1, 0.64, 0.13], 0)
+frame(0.016)
+
+const smoke = process.argv.includes('--smoke')
+let last = performance.now(),
+  count = 0
+function loop() {
+  const now = performance.now(),
+    dt = smoke ? 1 / 30 : clamp((now - last) / 1000, 0.001, 0.065)
+  last = now
+  if (!events(key, smoke ? () => {} : menu) || !running) {
+    quit()
+    return
   }
-  if (!software && fast > 180 && quality < 1) {
-    quality = min(1, quality + 0.1)
-    resize(quality)
-    fast = 0
+  if (smoke) {
+    if (count === 0) key(13, true)
+    if (count === 1) key(13, false)
   }
-  const dt = clamp(elapsed, 0, 0.062)
-  simulate(dt)
-  frame(dt)
-}
-async function init() {
-  await ready
-  skyDome()
-  architecture()
-  flamesFX()
-  player = knight()
-  boss = knight(true)
-  for (let m of [player, boss]) m.root.traverse((o) => o.layers.set(2))
-  swordTrail = trail(player.blade, false)
-  bossTrail = trail(boss.blade, true)
-  glow = luminous(3.56, [1, 0.235, 0.014])
-  eye = luminous(1.11, [1, 0.22, 0.023])
-  aura = luminous(2.42, [1, 0.64, 0.13], 0)
-  frame(0.016)
-  started = true
-  $('loading').hidden = true
-  window.loaded = 1
-  if (__TEST__) {
-    window.test = {
-      player,
-      boss,
-      sound,
-      game,
-      renderer,
-      step: (secs) => {
-        const elapsed = secs
-        while (secs > 0) {
-          let d = min(secs, 0.016)
-          simulate(d)
-          secs -= d
-          combat +=
-            (clamp((12.6 - hypot(game.player.x - game.boss.x, game.player.z - game.boss.z)) / 8.3) -
-              combat) *
-            d *
-            3.7
-        }
-        frame(min(0.062, elapsed))
-      },
-      frame: () => frame(0.016),
-      restart,
-      menu,
-    }
-  } else {
-    awaken()
+  if (!paused) {
+    simulate(dt)
+    frame(dt)
   }
-  addEventListener('resize', () => {
-    if (__TEST__ || !awakened || paused) frame(0)
-  })
+  draw()
+  paint(
+    canvas.getContext('2d'),
+    game,
+    paused,
+    sound.enabled,
+    messageTime > 0 ? message : '',
+    pain,
+    profile.set(game.boss.x, 1.35, game.boss.z).project(camera),
+  )
+  display(canvas)
+  sound.mixAudio()
+  if (smoke && ++count === 7) {
+    console.log(game.player.state, game.time, paused)
+    if (game.player.state !== 'swing') throw Error('Attack failed')
+    if (process.env.SHOT) writeFileSync(process.env.SHOT, canvas.toBuffer('image/png'))
+    quit()
+    console.log('SDL smoke test passed')
+    return
+  }
+  setTimeout(loop, Math.max(1, 16 - performance.now() + now))
 }
-init().catch((err) => {
-  $('loading').textContent = 'Unable to load the game. Please reload the page.'
-  console.error(err)
-})
+loop()

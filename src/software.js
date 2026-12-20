@@ -1,11 +1,10 @@
-// CPU fallback for browsers without an accelerated WebGL context. Draw the
-// same animated Three.js hierarchy into a reciprocal-depth buffer.
+import { createCanvas } from '@napi-rs/canvas'
 import { Matrix4, Vector3 } from 'three'
 const { min, max, floor, abs, sqrt } = Math
 const pack = (r, g, b) =>
   0xff000000 | min(255, max(r, 0)) | (min(255, max(g, 0)) << 8) | (min(255, max(b, 0)) << 16)
 function pixels(tex, n) {
-  const canvas = document.createElement('canvas')
+  const canvas = createCanvas(n, n)
   canvas.width = canvas.height = n
   const c = canvas.getContext('2d')
   c.drawImage(tex.image, 0, 0, n, n)

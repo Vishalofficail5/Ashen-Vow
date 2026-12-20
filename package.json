@@ -6,9 +6,8 @@
     "test": "tests"
   },
   "scripts": {
-    "test": "node tests/duel.mjs && node build.mjs --test && node tests/play.cjs",
-    "build": "node build.mjs",
-    "start": "python -m http.server 3000 --bind 0.0.0.0 --directory dist"
+    "test": "node tests/duel.mjs && node tests/desktop.mjs",
+    "start": "node src/main.js"
   },
   "keywords": [],
   "author": "",
@@ -16,12 +15,15 @@
   "type": "module",
   "dependencies": {
     "@fontsource/cinzel": "^5.3.1",
-    "@fontsource/crimson-pro": "^5.3.1",
-    "esbuild": "^0.28.2",
+    "@napi-rs/canvas": "^1.2.1",
+    "koffi": "^3.5.1",
+    "mpg123-decoder": "^1.0.3",
     "three": "^0.180.0"
   },
   "devDependencies": {
-    "playwright": "^1.66.1",
     "prettier": "^3.10.3"
+  },
+  "engines": {
+    "node": ">=22.12"
   }
 }
