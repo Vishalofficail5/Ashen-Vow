@@ -43,6 +43,7 @@ public sealed class Rig {
     public bool HasHero=>skin!=null;
     WarriorPlayer Native=>skin?.native;
     public bool Verified=>Native!=null;
+    public float CameraClearance(Camera camera)=>Native?.CameraClearance(camera)??0;
     public bool ReviewMoved(int index)=>index<nativeStart || (Verified && Native.Moved);
     int nativeStart,perform=-1;
     float saluteTime=-1;
@@ -190,16 +191,21 @@ public sealed class Rig {
             if(perform>=0){
                 var entry=Native.entries[perform];
                 float u=a.Progress;
+                float weight=0;
                 if(a.state==Act.Strike){
                     float meet=a.Stroke.meet;
-                    u=a.age<meet?entry.contact*a.age/meet:
-                        entry.contact+(1-entry.contact)*(a.age-meet)/(a.duration-meet);
+                    float clipRate=Min(1.55f/entry.motion.length,1/a.duration);
+                    float before=Min(entry.contact,meet*clipRate);
+                    float after=Min(1-entry.contact,(a.duration-meet)*clipRate);
+                    u=a.age<meet?entry.contact-before*(1-a.age/meet):
+                        entry.contact+after*(a.age-meet)/(a.duration-meet);
+                    weight=SmoothStep(1,0,Abs(a.age-meet)/.15f);
                 }
                 if(a.state==Act.Dead) u=a.age/entry.motion.length;
                 if(a.state==Act.Block) u=Min(.52f,a.age/entry.motion.length);
                 if(entry.role=="Exit") u=saluteTime/entry.motion.length;
                 if(entry.role=="Right") root.rotation=Quaternion.LookRotation(Vector3.Cross(a.facing,Vector3.up));
-                Native.Sample(perform,u,blend);
+                Native.Sample(perform,u,blend,weight);
                 held[0]=held[1]=false;
                 return Weapon(a);
             }
@@ -239,8 +245,7 @@ public sealed class Rig {
     Edge Weapon(Fighter a){
         var blade=bones[14];
         if(a.state==Act.Strike && a.move==Move.Bash){
-            var shield=bones[15];
-            return new Edge(shield.TransformPoint(0,-.42f,.13f),shield.TransformPoint(0,.41f,.13f));
+            return Shield.StrikeEdge(bones[15]);
         }
         return new Edge(blade.TransformPoint(Vector3.forward*.13f),blade.TransformPoint(Vector3.forward*1.54f));
     }

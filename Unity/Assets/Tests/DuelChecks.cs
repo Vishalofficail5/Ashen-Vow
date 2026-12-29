@@ -68,6 +68,23 @@ public class DuelChecks {
         Assert.AreEqual(3,h.flasks);Step(33);Assert.AreEqual(92,h.hp);
         Step(80);Assert.AreEqual(2,h.flasks);
     }
+    [Test] public void InterruptedDrinkKeepsTheFlask(){
+        h.hp=70; h.Queue(Intent.Drink,default);Step(60);
+        Assert.AreEqual(Impact.Stagger,Strike(g,h,Move.Quick));
+        Step(100);
+        Assert.AreEqual(47,h.hp);
+        Assert.AreEqual(3,h.flasks);
+        Assert.AreEqual(Act.Free,h.state);
+    }
+    [Test] public void GuardFacesOpponentDuringUnlockedStrafe(){
+        var command=new Command{direction=Vector3.right,block=true};
+        for(int i=0;i<40;i++){
+            h.Advance(dt);h.Control(command,Vector3.forward,dt);
+        }
+        Assert.Greater(h.pos.x,0);
+        Assert.AreEqual(Vector3.forward,h.facing);
+        Assert.AreEqual(Impact.Block,Strike(g,h,Move.Quick));
+    }
     [Test] public void SweepIncludesMidFrameAndExcludesLateWindow(){
         var p=Vector3.up;
         var a=new Edge(p+Vector3.left,p+Vector3.left+Vector3.forward);
@@ -81,5 +98,45 @@ public class DuelChecks {
         Assert.AreEqual(Act.Dead,g.state);
         Assert.AreEqual(0,Keep.Floor(10));
         Assert.AreEqual(1.48f,Keep.Floor(16),.001f);
+    }
+    [Test] public void ImportedWarriorMovesAndReachesAtContact(){
+        var library=Resources.Load<WarriorLibrary>("Hero/Warrior");
+        if(!library) Assert.Ignore("Requires the local Lost Warrior import.");
+        Assert.AreEqual(24,library.sources);
+        Assert.AreEqual(24,library.entries.Length);
+        var model=Object.Instantiate(Resources.Load<GameObject>("Hero/Player"));
+        try {
+            var actor=model.GetComponentInChildren<Animator>();
+            actor.Rebind();
+            var sockets=new Transform[16];
+            sockets[0]=model.transform;
+            sockets[14]=Pack.Child(sockets[0],"Sword");
+            sockets[15]=Pack.Child(sockets[0],"Shield");
+            var misses=new System.Collections.Generic.List<string>();
+            using(var player=new WarriorPlayer(actor,sockets,library)){
+                for(int i=0;i<library.entries.Length;i++){
+                    var clip=library.entries[i];
+                    Assert.IsTrue(clip.motion.humanMotion,clip.label);
+                    for(int frame=0;frame<=8;frame++){
+                        player.Sample(i,frame/8f,1);
+                        player.CheckMotion(frame==0);
+                    }
+                    Assert.IsTrue(player.Moved,clip.label);
+                    if(!System.Enum.TryParse<Move>(clip.role,out var move)) continue;
+                    Assert.That(clip.contact,Is.InRange(.1f,.9f),clip.label);
+                    player.Sample(i,clip.contact,1,1);
+                    bool bash=move==Move.Bash;
+                    var p=Vector3.forward*(bash?.93f:1.37f);
+                    var blade=sockets[14];
+                    var shield=sockets[15];
+                    var edge=bash?Shield.StrikeEdge(shield):
+                        new Edge(blade.TransformPoint(Vector3.forward*.13f),blade.TransformPoint(Vector3.forward*1.54f));
+                    if(!Edge.Sweep(edge,edge,p,p,0,1,out _)) misses.Add(clip.label+" "+edge.a+" to "+edge.b);
+                    var far=Vector3.forward*4;
+                    Assert.False(Edge.Sweep(edge,edge,far,far,0,1,out _),clip.label);
+                }
+            }
+            Assert.IsEmpty(misses,string.Join("\n",misses));
+        } finally { Object.DestroyImmediate(model); }
     }
 }

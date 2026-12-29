@@ -11,7 +11,7 @@ namespace Ashen {
 public sealed class WarriorPlayer : IDisposable {
     readonly Animator animator;
     readonly Transform[] sockets;
-    readonly Transform left,right,index,pinky,elbow;
+    readonly Transform left,right,index,pinky,elbow,leftFinger,leftElbow;
     readonly PlayableGraph graph;
     readonly AnimationPlayableOutput output;
     AnimationClipPlayable node;
@@ -20,13 +20,21 @@ public sealed class WarriorPlayer : IDisposable {
     readonly List<Transform> joints=new List<Transform>();
     readonly List<Quaternion> previous=new List<Quaternion>();
     readonly Transform hips;
+    readonly Transform leftKnee,rightKnee;
+    readonly Vector3 clothDown;
+    readonly List<(Transform part,Vector3 position,Quaternion rotation)> panels=new List<(Transform,Vector3,Quaternion)>();
     readonly Vector3 origin;
     readonly Quaternion baseRotation;
     Vector3 previousHip;
     readonly List<Quaternion> rest=new List<Quaternion>();
     bool sampling;
+    void ResetPanels(){
+        foreach(var panel in panels)
+            panel.part.SetLocalPositionAndRotation(panel.position,panel.rotation);
+    }
     public void Release(){
         if(!sampling) return;
+        ResetPanels();
         for(int i=0;i<joints.Count;i++) joints[i].localRotation=rest[i];
         sampling=false;playing=-1;
     }
@@ -48,7 +56,15 @@ public sealed class WarriorPlayer : IDisposable {
         index=target.GetBoneTransform(H.RightIndexProximal);
         pinky=target.GetBoneTransform(H.RightLittleProximal);
         elbow=target.GetBoneTransform(H.RightLowerArm);
+        leftFinger=target.GetBoneTransform(H.LeftMiddleProximal);
+        leftElbow=target.GetBoneTransform(H.LeftLowerArm);
         hips=target.GetBoneTransform(H.Hips);
+        leftKnee=target.GetBoneTransform(H.LeftLowerLeg);
+        rightKnee=target.GetBoneTransform(H.RightLowerLeg);
+        clothDown=hips.InverseTransformDirection(Vector3.down);
+        foreach(Transform child in hips)
+            if(child.name=="TassetFront mesh" || child.name=="TassetBack mesh")
+                panels.Add((child,child.localPosition,child.localRotation));
         origin=target.transform.localPosition;baseRotation=target.transform.localRotation;
         for(int i=0;i<(int)H.LastBone;i++){
             var t=target.GetBoneTransform((H)i);
@@ -72,11 +88,25 @@ public sealed class WarriorPlayer : IDisposable {
         return list[cursors[role]++%list.Count];
     }
     public void Dispose(){if(graph.IsValid()) graph.Destroy();}
+    public float CameraClearance(Camera camera){
+        float extra=0;
+        void Include(Vector3 point){
+            var p=camera.WorldToViewportPoint(point);
+            float ratio=Mathf.Max(Mathf.Abs(p.x-.5f)/.46f,(p.y-.5f)/(p.y>.5f?.45f:-.29f));
+            extra=Mathf.Max(extra,p.z*(ratio-1));
+        }
+        foreach(var joint in joints) Include(joint.position);
+        Include(animator.GetBoneTransform(H.Head).position+Vector3.up*.29f);
+        Include(sockets[14].TransformPoint(Vector3.forward*1.54f));
+        Include(sockets[15].TransformPoint(0,.59f,.13f));
+        Include(sockets[15].TransformPoint(0,-.64f,.13f));
+        return extra;
+    }
     public void Reset(){
         foreach(var k in roles.Keys) cursors[k]=0;
         playing=-1;
     }
-    public void Sample(int id,float phase,float blend){
+    public void Sample(int id,float phase,float blend,float strikeWeight=0){
         sampling=true;
         var take=entries[id];
         if(id!=playing){
@@ -100,11 +130,42 @@ public sealed class WarriorPlayer : IDisposable {
         var dir=index && pinky?index.position-pinky.position:right.position-elbow.position;
         if(dir.sqrMagnitude<.000001f) dir=basis.forward;
         dir.Normalize();
+        if(strikeWeight>0 && take.role!="Bash"){
+            var target=basis.TransformPoint(0,1.17f,1.72f);
+            var toTarget=Quaternion.FromToRotation(dir,target-right.position);
+            var adjustment=Quaternion.Slerp(Quaternion.identity,toTarget,.84f*strikeWeight);
+            right.rotation=adjustment*right.rotation;
+            dir=adjustment*dir;
+        }
+        ResetPanels();
+        float fall=take.role=="Dead"?Mathf.SmoothStep(0,1,Mathf.InverseLerp(.35f,.76f,phase)):0;
+        if(fall>0){
+            var legs=(leftKnee.position+rightKnee.position)*.5f-hips.position;
+            var delta=Quaternion.FromToRotation(hips.TransformDirection(clothDown),legs);
+            var turn=Quaternion.Slerp(Quaternion.identity,delta,fall);
+            foreach(var panel in panels){
+                var t=panel.part;
+                t.SetPositionAndRotation(hips.position+turn*(t.position-hips.position),turn*t.rotation);
+            }
+            dir=Vector3.Slerp(dir,Vector3.ProjectOnPlane(dir,basis.up).normalized,fall);
+        }
         var up=Vector3.ProjectOnPlane(basis.up,dir);
         if(up.sqrMagnitude<.001f) up=Vector3.ProjectOnPlane(basis.forward,dir);
-        sockets[14].SetPositionAndRotation(right.position,Quaternion.LookRotation(dir,up));
-        var shield=take.role=="Block"||take.role=="Bash"?basis.forward:-basis.right;
-        sockets[15].SetPositionAndRotation(left.position,Quaternion.LookRotation(shield,basis.up));
+        var grip=index && pinky?Vector3.Lerp(right.position,(index.position+pinky.position)*.5f,.74f):right.position;
+        sockets[14].SetPositionAndRotation(grip,Quaternion.LookRotation(dir,up));
+        bool forward=take.role=="Block"||take.role=="Bash";
+        var arm=(left.position-leftElbow.position).normalized;
+        var shield=forward?basis.forward:-basis.right;
+        var palm=leftFinger?Vector3.Lerp(left.position,leftFinger.position,.56f):left.position;
+        if(take.role=="Bash" && strikeWeight>0){
+            hips.position+=basis.forward*(strikeWeight*.21f);
+            sockets[14].position+=basis.forward*(strikeWeight*.21f);
+            palm+=basis.forward*(strikeWeight*.21f);
+        }
+        shield=Vector3.Slerp(shield,arm,forward?.21f:.28f);
+        var orientation=Quaternion.LookRotation(shield,basis.up);
+        if(fall>0) orientation=Quaternion.Slerp(orientation,Quaternion.LookRotation(basis.up,-basis.forward),fall);
+        sockets[15].SetPositionAndRotation(palm,orientation);
     }
 }
 }

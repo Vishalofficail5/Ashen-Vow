@@ -40,7 +40,7 @@ public static class Contact {
         b.hurtSide=Vector3.Dot(Vector3.Cross(Vector3.up,b.facing),point-b.pos)>0?1:-1;
         b.poise-=s.shock; b.balance=1.18f;
         if(b.hp<=0){b.Enter(Act.Dead,1.02f);return Impact.Kill;}
-        if(!punish && b.poise<=0){
+        if(!punish && (b.poise<=0 || b.state==Act.Drink)){
             b.poise=b.Capacity; b.pos+=dir*.18f;
             b.Enter(Act.Recoil,s.shock>40?.59f:.40f);
             return Impact.Stagger;

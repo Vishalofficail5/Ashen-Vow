@@ -65,11 +65,25 @@ public sealed partial class Keep : MonoBehaviour {
         steel=Resources.Load<AudioClip>("Keep/freesound");
         RenderSettings.skybox=new Material(Resources.Load<Shader>("Eclipse"));
         RenderSettings.ambientMode=AmbientMode.Trilight;
-        RenderSettings.ambientSkyColor=new Color(.51f,.52f,.62f);
-        RenderSettings.ambientEquatorColor=new Color(.35f,.31f,.34f);
-        RenderSettings.ambientGroundColor=new Color(.18f,.15f,.17f);
+        RenderSettings.ambientSkyColor=new Color(.59f,.66f,.8f);
+        RenderSettings.ambientEquatorColor=new Color(.44f,.4f,.4f);
+        RenderSettings.ambientGroundColor=new Color(.26f,.2f,.19f);
+        var reflection=new Cubemap(32,TextureFormat.RGBA32,true);
+        for(int face=0;face<6;face++){
+            var pixels=new Color[32*32];
+            for(int y=0;y<32;y++){
+                float h=face==2?1:face==3?-1:1-2*y/31f;
+                var shade=Color.Lerp(new Color(.19f,.13f,.105f),new Color(.64f,.73f,.85f),.5f+.5f*h);
+                shade+=new Color(.41f,.34f,.23f)*Exp(-90*(h-.18f)*(h-.18f));
+                for(int x=0;x<32;x++) pixels[y*32+x]=shade;
+            }
+            reflection.SetPixels(pixels,(CubemapFace)face);
+        }
+        reflection.Apply(true,true);
+        RenderSettings.defaultReflectionMode=DefaultReflectionMode.Custom;
+        RenderSettings.customReflectionTexture=reflection;
         RenderSettings.fog=true;RenderSettings.fogMode=FogMode.ExponentialSquared;
-        RenderSettings.fogDensity=.017f;RenderSettings.fogColor=new Color(.47f,.365f,.35f);
+        RenderSettings.fogDensity=.024f;RenderSettings.fogColor=new Color(.44f,.365f,.37f);
         key=RenderSettings.sun;
         if(!key) key=Pack.Child(transform,"Corona").gameObject.AddComponent<Light>();
         key.type=LightType.Directional;key.transform.rotation=Quaternion.Euler(37,154,0);
@@ -91,11 +105,18 @@ public sealed partial class Keep : MonoBehaviour {
                 var fire=Pack.Child(transform,"Ember").gameObject.AddComponent<Light>();
                 fire.transform.position=Pack.V(r);fire.range=4;fire.intensity=1.85f;
                 fire.color=new Color(1,.30f,.07f);
-                var glow=GameObject.CreatePrimitive(PrimitiveType.Sphere);
-                glow.transform.SetParent(fire.transform,false);
-                glow.transform.localScale=new Vector3(.16f,.45f,.16f);
-                var m=glow.GetComponent<Renderer>().material;
-                m.EnableKeyword("_EMISSION");m.SetColor("_EmissionColor",new Color(1,.34f,.04f));
+                fire.renderMode=LightRenderMode.ForceVertex;
+                var flame=new Material(sr.sharedMaterial);
+                flame.SetFloat("_Fire",1+i*3.7f);
+                for(int side=0;side<2;side++){
+                    var glow=GameObject.CreatePrimitive(PrimitiveType.Quad);
+                    Destroy(glow.GetComponent<Collider>());
+                    glow.transform.SetParent(fire.transform,false);
+                    glow.transform.localPosition=Vector3.up*.34f;
+                    glow.transform.localRotation=Quaternion.Euler(0,90*side,0);
+                    glow.transform.localScale=new Vector3(1.16f,1.42f,1);
+                    glow.GetComponent<Renderer>().sharedMaterial=flame;
+                }
             }
             playerRig=new Rig(r,transform,false,armour,cape);
             guardRig=new Rig(r,transform,true,armour,cape);
@@ -150,6 +171,13 @@ public sealed partial class Keep : MonoBehaviour {
     void Note(string s,float seconds=1){note=s;noteTime=seconds;}
     void Update(){
         if(reviewing){if(Input.GetKeyDown(KeyCode.Escape)) cancelReview=true;return;}
+        if(captureActive){
+            if(captureCombat && !finished) {
+                Demonstrate();
+                AdvanceFrame(1f/CaptureRate);
+            }
+            return;
+        }
         if(Input.GetKeyDown(KeyCode.F7)||Input.GetKeyDown(KeyCode.F8)){
             StartCoroutine(ShowTakes(Input.GetKeyDown(KeyCode.F8)));return;
         }
@@ -185,6 +213,9 @@ public sealed partial class Keep : MonoBehaviour {
             hero.Queue(command.block?Intent.Bash:command.sprint&&input.sqrMagnitude>0?Intent.Dash:Intent.Cut,command.direction);
         if(Input.GetKeyDown(KeyCode.R)) hero.Queue(Intent.Drink,command.direction);
         if(Input.GetKeyDown(KeyCode.Space)) hero.Queue(Intent.Roll,command.direction);
+        AdvanceFrame(dt);
+    }
+    void AdvanceFrame(float dt){
         float stopped=Min(dt,freeze);freeze-=stopped;debt+=dt-stopped;
         while(debt>=Step && freeze<=0 && !finished){
             debt-=Step;Simulate();
@@ -192,7 +223,7 @@ public sealed partial class Keep : MonoBehaviour {
         }
         FrameCamera(dt);
     }
-    void OnApplicationFocus(bool has){if(!has) paused=true;}
+    void OnApplicationFocus(bool has){if(!has&&!captureActive) paused=true;}
     void Simulate(){
         float dt=Step;clock+=dt;noteTime-=dt;
         hero.Advance(dt);guard.Advance(dt);
@@ -205,7 +236,7 @@ public sealed partial class Keep : MonoBehaviour {
         hero.MoveBody(locked||alive&&d<3.55f&&Vector3.Dot(dir,hero.facing)>.2f?dir:Vector3.zero,d,dt);
         if(alive&&active){mind.Step(guard,-dir,d,dt);guard.MoveBody(-dir,d,dt);}
         if(alive){
-            float gap=hero.state==Act.Roll?.64f:1.37f;
+            float gap=hero.state==Act.Roll?.64f:hero.state==Act.Strike&&hero.move==Move.Bash?.93f:1.37f;
             if(d<gap){hero.pos-=dir*((gap-d)*.64f);guard.pos+=dir*((gap-d)*.36f);}
         }
         Limit(hero);Limit(guard);
@@ -230,6 +261,8 @@ public sealed partial class Keep : MonoBehaviour {
             a.sound=true;audioOut.PlayOneShot(swing,.33f);
         }
         var result=Contact.Test(a,b,e,Step,mind,out var point);
+        if(captureCombat && result!=Impact.None && result!=Impact.Evade)
+            Debug.Log($"Duel {clock:F2} {(a.enemy?"guard":"warrior")} {a.move} {result} | HP {hero.hp}/{guard.hp}");
         if(result==Impact.None||result==Impact.Evade) return;
         bool clang=result==Impact.Block||result==Impact.Parry||result==Impact.Break;
         audioOut.PlayOneShot(clang?steel:hit,.67f);

@@ -131,7 +131,7 @@ public sealed class Fighter {
         if(c.block && state!=Act.Block) Enter(Act.Block);
         bool sprint=c.sprint&&!c.block&&c.direction.sqrMagnitude>.1f&&stamina>2;
         if(sprint) Pay(11*dt);
-        var target=c.locked?aim:c.direction;
+        var target=c.locked||c.block?aim:c.direction;
         if(target.sqrMagnitude>.01f) Turn(target,dt*12);
         velocity=Vector3.MoveTowards(velocity,c.direction*(c.block?1.86f:sprint?6.12f:3.96f),dt*27);
         pos+=velocity*dt;
@@ -149,7 +149,7 @@ public sealed class Fighter {
             float span=Min(.315f,s.meet+.04f);
             float k=Clamp01(1+(age-s.meet-.04f)/span);
             float travel=6*k*(1-k)*s.reach/span;
-            if(distance>1.24f) pos+=(facing*travel+velocity*.48f)*dt;
+            if(distance>(move==Move.Bash?.88f:1.24f)) pos+=(facing*travel+velocity*.48f)*dt;
         }
     }
 }

@@ -3,6 +3,10 @@ using UnityEngine;
 
 namespace Ashen {
 public static class Shield {
+    public static Edge StrikeEdge(Transform socket){
+        // fixed: a centre line misses hits made by the wide upper face of the shield.
+        return new Edge(socket.TransformPoint(-.29f,.12f,.10f),socket.TransformPoint(.29f,.12f,.10f));
+    }
     // Silhouette traced in pixels on the 1024 x 1536 portrait. Cut the background
     // out with geometry so the rolled edge, boss and back cast a single shadow.
     static readonly Vector2[] profile={

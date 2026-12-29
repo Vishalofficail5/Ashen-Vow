@@ -38,7 +38,18 @@ Shader "Ashen/Keep" {
     half occlusion=1;
     if(_Kind<.5){
       half3 tex=an.y>.67?tex2D(_Paving,uv*.18).rgb:tex2D(_Brick,uv*.18).rgb;
-      tint*=lerp(.55,1.2,tex);
+      // The red channel stores stone brightness. Green and blue are relief slopes.
+      half grain=tex2D(_Wear,uv*.83).g;
+      half relief=dot(tex.gb-.5,half2(-.34,.62));
+      tint*=saturate(.21+tex.r*1.13+relief+.31*(grain-.5));
+      tint*=lerp(half3(.48,.53,.63),half3(.88,.88,.91),smoothstep(.2,.78,wear));
+      if(an.y>.96 && abs(p.y)<.01){
+         float radius=length(p.xz);
+         float band=min(abs(radius-6.45),abs(radius-6.7));
+         half inlay=1-smoothstep(.015,.032,band);
+         tint=lerp(tint,half3(.58,.39,.19)*(.55+wear),inlay);
+         metal=inlay;
+      }
       float3 a=p-_HeroPos.xyz,b=p-_GuardPos.xyz;
       occlusion=1-.56*exp(-min(dot(a,a),dot(b,b))*2.8);
       tint*=occlusion;
