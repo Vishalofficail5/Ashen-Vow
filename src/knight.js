@@ -582,5 +582,5 @@ export function knight(boss = false) {
     posed = true
     drape(t, move, q)
   }
-  return { root, pose, blade, hand: arms[0].hand }
+  return { root, pose, blade, bones: { roll, body, head, legs, arms, shield }, hand: arms[0].hand }
 }
