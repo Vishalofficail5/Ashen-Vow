@@ -62,7 +62,7 @@ public sealed class Rig {
             var keys=clips[i]=new Key[r.ReadInt32()*bones.Length];
             for(int j=0;j<keys.Length;j++) keys[j]=new Key(r);
         }
-        if(!enemy) skin=HeroSkin.TryBind(root,bones);
+        if(!enemy){skin=HeroSkin.TryBind(root,bones);Shield.Fit(bones[15]);}
     }
     Key Sample(int clip,float t,int joint){
         var data=clips[clip]; int n=bones.Length;
@@ -128,10 +128,15 @@ public sealed class Rig {
         sway=Lerp(sway,a.pace*.15f+(a.state==Act.Roll?1:0),1-Exp(-8*dt));
         cloth.SetFloat("_Motion",sway);
         skin?.Follow();
+        if(!a.enemy){
+            bones[15].position=skin!=null?skin.Palm:bones[10].position;
+            // Source shield faces local -Z after the coordinate conversion.
+            bones[15].localRotation*=Quaternion.Euler(0,180,0);
+        }
         var blade=bones[14];
         if(a.state==Act.Strike && a.move==Move.Bash){
             var shield=bones[15];
-            return new Edge(shield.position-shield.up*.27f,shield.position+shield.up*.27f);
+            return new Edge(shield.TransformPoint(0,-.42f,.13f),shield.TransformPoint(0,.41f,.13f));
         }
         return new Edge(blade.TransformPoint(Vector3.forward*.13f),blade.TransformPoint(Vector3.forward*1.54f));
     }

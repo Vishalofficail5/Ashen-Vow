@@ -52,11 +52,11 @@ public sealed class HeroSkin {
             renderer.enabled=renderer.transform.IsChildOf(source[14]) || renderer.transform.IsChildOf(source[15]);
         return skin;
     }
+    public Vector3 Palm=>left.position;
     public void Follow(){
         hips.position=root.TransformPoint(rest+proxy[1].localPosition-Vector3.up*.93f);
         foreach(var link in links) link.bone.rotation=proxy[link.source].rotation*link.bind;
         proxy[14].position=right.position;
-        proxy[15].position=left.position+proxy[9].TransformVector(new Vector3(-.122f,.068f,proxy[15].localPosition.z));
     }
 }
 }
