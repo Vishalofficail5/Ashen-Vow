@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 using static UnityEngine.Mathf;
@@ -40,6 +41,14 @@ public sealed class Rig {
     [Serializable] class Index { public Take[] takes; }
     public Take[] Takes {get;private set;}=Array.Empty<Take>();
     public bool HasHero=>skin!=null;
+    WarriorPlayer Native=>skin?.native;
+    public bool Verified=>Native!=null;
+    public bool ReviewMoved(int index)=>index<nativeStart || (Verified && Native.Moved);
+    int nativeStart,perform=-1;
+    float saluteTime=-1;
+    public void Salute(){if(Verified) saluteTime=0;}
+    public void Dispose()=>Native?.Dispose();
+    public float FallTime {get;private set;}=1.13f;
     public void Visible(bool visible)=>root.gameObject.SetActive(visible);
     readonly int[] current=new int[13], counter=new int[13];
     readonly System.Collections.Generic.List<int>[] choices=new System.Collections.Generic.List<int>[13];
@@ -55,6 +64,11 @@ public sealed class Rig {
     }
     public void Review(int index,float t,Vector3 position){
         root.SetPositionAndRotation(position,Quaternion.identity);
+        if(Verified && index>=nativeStart){
+            Native.Sample(index-nativeStart,t,1);
+            Native.CheckMotion(t==0);
+            return;
+        }
         for(int i=0;i<bones.Length;i++){
             var k=Sample(index+13,t,i);
             bones[i].SetLocalPositionAndRotation(k.p,k.q);
@@ -98,6 +112,15 @@ public sealed class Rig {
                 if(slot>=0) choices[slot].Add(i+13);
             }
             skin=HeroSkin.TryBind(root,bones);Shield.Fit(bones[15]);
+            if(Verified){
+                nativeStart=Takes.Length;
+                var all=new List<Take>(Takes);
+                foreach(var e in Native.entries){
+                    all.Add(new Take{name=e.label+"  /  "+e.role,duration=e.motion.length,slot=-1});
+                    if(e.role=="Dead") FallTime=Max(FallTime,e.motion.length);
+                }
+                Takes=all.ToArray();
+            }
         }
     }
     Key Sample(int clip,float t,int joint){
@@ -105,7 +128,7 @@ public sealed class Rig {
         float f=Clamp01(t)*(data.Length/n-1);
         return Key.Mix(data[FloorToInt(f)*n+joint],data[CeilToInt(f)*n+joint],f-Floor(f));
     }
-    public void Reset(){last=-1;Array.Clear(counter,0,counter.Length); held[0]=held[1]=false;}
+    public void Reset(){last=-1;Native?.Reset();perform=-1;saluteTime=-1;Array.Clear(counter,0,counter.Length); held[0]=held[1]=false;}
     public Edge Pose(Fighter a,float dt,float clock){
         root.position=a.pos;
         bool first=last<0;
@@ -148,6 +171,39 @@ public sealed class Rig {
             }
         }
         float blend=first?1:SmoothStep(0,1,a.age/(a.state==Act.Roll?.065f:.109f));
+        if(Verified){
+            if(changed){
+                string role=a.state==Act.Strike?a.move.ToString():
+                    a.state==Act.Roll && a.rightStep?"Right":a.state.ToString();
+                perform=Native.Pick(role);
+            }
+            if(saluteTime>=0 && a.state==Act.Free){
+                if(speed>.2f){saluteTime=-1;perform=-1;}
+                else {
+                    if(saluteTime==0) perform=Native.Pick("Exit");
+                    saluteTime+=dt;
+                    if(perform<0 || saluteTime>=Native.entries[perform].motion.length){
+                        saluteTime=-1;perform=-1;
+                    }
+                }
+            }
+            if(perform>=0){
+                var entry=Native.entries[perform];
+                float u=a.Progress;
+                if(a.state==Act.Strike){
+                    float meet=a.Stroke.meet;
+                    u=a.age<meet?entry.contact*a.age/meet:
+                        entry.contact+(1-entry.contact)*(a.age-meet)/(a.duration-meet);
+                }
+                if(a.state==Act.Dead) u=a.age/entry.motion.length;
+                if(a.state==Act.Block) u=Min(.52f,a.age/entry.motion.length);
+                if(entry.role=="Exit") u=saluteTime/entry.motion.length;
+                if(entry.role=="Right") root.rotation=Quaternion.LookRotation(Vector3.Cross(a.facing,Vector3.up));
+                Native.Sample(perform,u,blend);
+                held[0]=held[1]=false;
+                return Weapon(a);
+            }
+        }
         float step=Vector3.SignedAngle(a.facing,a.velocity,Vector3.up);
         bool reverse=Abs(step)>100;
         if(reverse) step-=Sign(step)*180;
@@ -178,6 +234,9 @@ public sealed class Rig {
         sway=Lerp(sway,a.pace*.15f+(a.state==Act.Roll?1:0),1-Exp(-8*dt));
         cloth.SetFloat("_Motion",sway);
         FitEquipment();
+        return Weapon(a);
+    }
+    Edge Weapon(Fighter a){
         var blade=bones[14];
         if(a.state==Act.Strike && a.move==Move.Bash){
             var shield=bones[15];

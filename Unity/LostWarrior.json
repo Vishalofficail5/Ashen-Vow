@@ -1,0 +1,154 @@
+{
+  "files": [
+    {
+      "file": "Block_-_with_the_shield_unity.fbx",
+      "role": "Block",
+      "bytes": 7979628,
+      "sha256": "56c1d9b939633d1397900e302ef654e2971f36020464c86b624adc3b1c705c3d"
+    },
+    {
+      "file": "Sword_-_heavy_combo_unity.fbx",
+      "role": "Finish",
+      "bytes": 8258588,
+      "sha256": "567a02b4a9df2d24cf5cd160494da1fe76519f7edc3286c4fdb9d5ad0f43f50e"
+    },
+    {
+      "file": "Sword_Attack_Standing_unity.fbx",
+      "role": "Cut",
+      "bytes": 7942156,
+      "sha256": "5aabb4836bfd90951f1963d4d072cb541b705168234cc0725a0f6b039ecad2ba"
+    },
+    {
+      "file": "Sword_-_light_combo_unity.fbx",
+      "role": "Return",
+      "bytes": 8152028,
+      "sha256": "73e8a112de25d4d09d859a9cd46d9c6bdaba35398698801b4cc2088416514816"
+    },
+    {
+      "file": "Sword_-_heavy_slash_A_unity.fbx",
+      "role": "Finish",
+      "bytes": 7850572,
+      "sha256": "85269cb2cafc3be833dd501adee5ef77df778a415fb1587aca8ca64dd53d0ff5"
+    },
+    {
+      "file": "Sword_-_light_slash_C_unity.fbx",
+      "role": "Cut",
+      "bytes": 7862028,
+      "sha256": "8d938d9f695b432a7a9d17251e517f929d662d3a6f735f3d58508009c90d5e79"
+    },
+    {
+      "file": "Sword_-_dash_slash_ue5.fbx",
+      "role": "Dash",
+      "bytes": 8093084,
+      "sha256": "2309d1b8bb13dc9de96e2ef9012f59645247af3fed49ce36bdd8957b206cd382"
+    },
+    {
+      "file": "Sword_-_slash_C_ue5.fbx",
+      "role": "Return",
+      "bytes": 8166076,
+      "sha256": "2929cf387185329fa4538ee5b3c983cb7c9134b2753fde9bfc0357b9c30fc4f2"
+    },
+    {
+      "file": "Sword_-_heavy_slash_D_ue5.fbx",
+      "role": "Finish",
+      "bytes": 8222556,
+      "sha256": "ae0e5c80f0d5907cf174840cc8afc391946884c627562ffaf228f7f94ec969ec"
+    },
+    {
+      "file": "Sword_-_slash_combo_ue5.fbx",
+      "role": "Return",
+      "bytes": 8334572,
+      "sha256": "111e1018678cb97a9c7a25ebf7d906564c0dfb43ed46b5fbda2a8c404292463a"
+    },
+    {
+      "file": "Sword_-_slash_ue5.fbx",
+      "role": "Cut",
+      "bytes": 8087436,
+      "sha256": "1057a7ba0904ed922d594b4bdc2084f42aed9196352027a6aa3c9eb7c72e3998"
+    },
+    {
+      "file": "Shield_-_bash_ue5.fbx",
+      "role": "Bash",
+      "bytes": 8064492,
+      "sha256": "861c3debafc4ae2677d61b291b6ec27c7523f7b3c801d0f43fee639610618267"
+    },
+    {
+      "file": "Sword_-_light_slash_D_ue5.fbx",
+      "role": "Return",
+      "bytes": 8104620,
+      "sha256": "0a69035ebd557676ff9758b587b04a4d7002ef71407b034bee117f26f707f469"
+    },
+    {
+      "file": "Sword_-_light_slash_A_ue5.fbx",
+      "role": "Cut",
+      "bytes": 7891212,
+      "sha256": "d12c63af1b7a01e0380d936b71d034047ad1ca2ed3c8766280e1cadd651a7fc7"
+    },
+    {
+      "file": "Block_-_with_the_sword_ue5.fbx",
+      "role": "Block",
+      "bytes": 8036940,
+      "sha256": "5f76035b4d30877860e000f864bc6a57d1ce901694b3c929c388f190bb7e270a"
+    },
+    {
+      "file": "Sword_-_slash_B_unity.fbx",
+      "role": "Return",
+      "bytes": 7823548,
+      "sha256": "b0209e8f0e20a0a555b36f4ff032f74eabd88360b97f9f40d80102aa90200690"
+    },
+    {
+      "file": "Dodge_Right_ue5.fbx",
+      "role": "Right",
+      "bytes": 7998428,
+      "sha256": "e5bef16605ccf05e2bae8543455978d7295e2a610a078968fb0915ecee135912"
+    },
+    {
+      "file": "Sword_-_heavy_slash_C_ue5.fbx",
+      "role": "Finish",
+      "bytes": 7941756,
+      "sha256": "35f033af17847f866994cccb9e003abb1d98eb5207cb9d13125f5f5396283552"
+    },
+    {
+      "file": "Sword_-_uppercut_slash_ue5.fbx",
+      "role": "Cut",
+      "bytes": 7885612,
+      "sha256": "52d6d69c2588642e3f58c901923172d5481aaa9fb175b9e6af904d4f3f6225a4"
+    },
+    {
+      "file": "Sword_Exit_ue5.fbx",
+      "role": "Exit",
+      "bytes": 7936092,
+      "sha256": "ea2ec9125d297a5c6db0036129afd4a942026335af5fd118467894709324c52b"
+    },
+    {
+      "file": "Sword_-_heavy_slash_B_ue5.fbx",
+      "role": "Finish",
+      "bytes": 7871564,
+      "sha256": "00c01843a62af124e43782685235d555351c100bc1204c8cea309ac8c52c198e"
+    },
+    {
+      "file": "Shield_-_dash_ue5.fbx",
+      "role": "Bash",
+      "bytes": 8013948,
+      "sha256": "c0537aff4100232b73619a18b7ff608023ceaf170e13bdefbb4a65accb211fa2"
+    },
+    {
+      "file": "Sword_-_aerial_combo_ue5.fbx",
+      "role": "Return",
+      "bytes": 7913676,
+      "sha256": "a7685809a0c358857100908cf8867cd169cf7ac22dcd31dd632d7b1e415dbe2e"
+    },
+    {
+      "file": "Death02_ue5.fbx",
+      "role": "Dead",
+      "bytes": 7989980,
+      "sha256": "d407e6035f618daa8e8cd8eecb541c30d418e6e9243f9142f9c08e2bb4a769f9"
+    },
+    {
+      "file": "LostWarrior.fbx",
+      "role": "Hero",
+      "bytes": 151129628,
+      "sha256": "d6e1be9be7d6fa9a46b7fb2c767b128771e7d473ab9c135eaaa01e7f801de2ce"
+    }
+  ]
+}

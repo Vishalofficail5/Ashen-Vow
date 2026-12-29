@@ -39,6 +39,7 @@ public sealed partial class Keep : MonoBehaviour {
         mat.SetTexture("_Wear",Resources.Load<Texture2D>("Keep/weather"));
         return mat;
     }
+    void OnDestroy(){playerRig?.Dispose();guardRig?.Dispose();}
     void Awake(){
         var data=Resources.Load<TextAsset>("Keep/keep");
         if(!data){enabled=false;Debug.LogError("Export the Keep with node Unity/bake.mjs before playing.");return;}
@@ -212,7 +213,7 @@ public sealed partial class Keep : MonoBehaviour {
         if(alive){
             Resolve(hero,guard,h);
             if(guard.hp>0) Resolve(guard,hero,g);
-        } else if(hero.hp<=0 || upper) finished=(hero.hp<=0?hero:guard).age>=1.13f;
+        } else if(hero.hp<=0 || upper) finished=hero.hp<=0?hero.age>=playerRig.FallTime:guard.age>=1.13f;
         else{
             gate.position=Vector3.MoveTowards(gate.position,new Vector3(0,7,12),dt*3);
             if(hero.pos.z>16){
@@ -248,6 +249,7 @@ public sealed partial class Keep : MonoBehaviour {
         if(result==Impact.Break) Note(b.enemy?"Guard broken":"Defence broken",.75f);
         if(result==Impact.Kill){
             active=locked=false;
+            if(b.enemy&&!upper) playerRig.Salute();
             if(b.enemy&&!upper) Note("Keep Guard defeated   ·   Cross the far bridge",5);
         }
     }

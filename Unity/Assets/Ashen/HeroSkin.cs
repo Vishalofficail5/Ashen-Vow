@@ -14,6 +14,7 @@ public sealed class HeroSkin {
     readonly Transform[] proxy;
     readonly Transform root,hips,right,left;
     readonly Vector3 rest;
+    public readonly WarriorPlayer native;
     HeroSkin(Animator animator, Transform mount, Transform root,Transform[] source){
         this.root=root;proxy=source;
         Transform Get(H h)=>animator.GetBoneTransform(h);
@@ -35,7 +36,10 @@ public sealed class HeroSkin {
         Bind(8,H.LeftUpperArm,H.LeftLowerArm);Bind(9,H.LeftLowerArm,H.LeftHand);
         Bind(11,H.RightUpperArm,H.RightLowerArm);Bind(12,H.RightLowerArm,H.RightHand);
         links.Add(new Link{bone=Get(H.Head),source=3,bind=Get(H.Head).rotation});
-        animator.enabled=false;
+        var library=Resources.Load<WarriorLibrary>("Hero/Warrior");
+        if(library && library.sources==24 && library.entries!=null && library.entries.Length>=24)
+            native=new WarriorPlayer(animator,proxy,library);
+        else animator.enabled=false;
     }
     public static HeroSkin TryBind(Transform root,Transform[] source){
         var prefab=Resources.Load<GameObject>("Hero/Player");
@@ -54,6 +58,7 @@ public sealed class HeroSkin {
     }
     public Vector3 Palm=>left.position;
     public void Follow(){
+        native?.Release();
         hips.position=root.TransformPoint(rest+proxy[1].localPosition-Vector3.up*.93f);
         foreach(var link in links) link.bone.rotation=proxy[link.source].rotation*link.bind;
         proxy[14].position=right.position;

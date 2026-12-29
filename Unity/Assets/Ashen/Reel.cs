@@ -8,6 +8,15 @@ using UnityEditor.Media;
 namespace Ashen {
 public sealed partial class Keep {
     bool reviewing,cancelReview;
+#if UNITY_EDITOR
+    IEnumerator Start(){
+        if(!UnityEditor.SessionState.GetBool("Vow.Record",false)) yield break;
+        UnityEditor.SessionState.SetBool("Vow.Record",false);
+        yield return null;
+        yield return null;
+        yield return ShowTakes(true);
+    }
+#endif
     string reviewName,reviewIndex;
     float reviewRatio;
     void ReviewLabel(){
@@ -22,8 +31,8 @@ public sealed partial class Keep {
     }
     IEnumerator ShowTakes(bool record){
         var list=playerRig.Takes;
-        if(!playerRig.HasHero||list.Length==0){
-            Debug.LogError("Review needs Hero/Player with a valid avatar and an imported animation library.");
+        if(!playerRig.HasHero||list.Length==0||record&&!playerRig.Verified){
+            Debug.LogError("Review requires a hero and clips. Recording requires the verified Lost Warrior library.");
             yield break;
         }
         const int fps=30;
@@ -84,6 +93,7 @@ public sealed partial class Keep {
 #endif
                     timer+=record?1:Time.unscaledDeltaTime*fps;
                 }
+                if(record&&!playerRig.ReviewMoved(i)) throw new IOException("No bone rotation in "+reviewName);
             }
             complete=true;
         } finally {
@@ -98,6 +108,7 @@ public sealed partial class Keep {
             if(record && complete){
                 string ready=output.Replace("-partial.mp4",".mp4");
                 File.Move(output,ready);
+                UnityEditor.EditorUtility.RevealInFinder(ready);
                 Debug.Log("Recorded "+list.Length+" takes to "+ready);
             }
 #endif

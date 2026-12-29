@@ -2,19 +2,50 @@
 
 This is an in-progress Unity 2022.3 LTS port of the Cinderfall Keep duel. The existing Node desktop app still runs from the repository root. The Unity project has its own C# simulation and built-in rendering pipeline. Nothing here deploys the browser game.
 
-## Prepare Hero.zip and A.zip on Windows
+## Lost Warrior • Windows recording
 
-This path uses the original Drive downloads on your PC. It does not upload the contents to GitHub. It needs Node 22.12+, Unity 2022.3 LTS with Windows Build Support, and the two unchanged ZIP files. Close Unity first.
+This branch contains code only. Keep the original licensed model, textures and animation files local. Unity must have a valid Humanoid Avatar and a skinned hero. An unrigged mesh will need rigging before the capture can proceed.
 
-1. Save Hero.zip and A.zip in Downloads. In PowerShell at the repository root, run `.\Unity\Prepare.ps1`. To use other locations supply `-HeroZip "D:\Hero.zip" -MotionZip "D:\A.zip"`. It verifies the two original SHA-256 digests, extracts to Unity/Local, lists the files in Local/Inventory.csv, installs dependencies and runs the export. Existing extracted folders will not be overwritten.
-2. Open Unity/ in Unity Hub. For a humanoid FBX choose **Ashen Vow → Import humanoid from D drive**. The extracted Local/Hero folder takes priority over D:\Hero. Choose the main rig if there are multiple FBX files. Check avatar, material assignments, scale and grip alignment. Other formats may need conversion or a Unity prefab as described below.
-3. In Play mode, F7 previews all imported takes. In the Windows Unity Editor set the Game view to a fixed 1280 × 720 or 1920 × 1080, keep that tab focused and press F8. The recorder runs through every imported take at 30 fps on the replacement hero. It saves a silent, labelled H.264 MP4 in Unity/Recordings. Escape cancels. A partial file never receives the completed filename. Both modes require a bound replacement avatar. This is a review of the sampled poses in place, separate from real gameplay and combat balance tests.
+1. Install and activate Unity 2022.3.62f1 with Windows Build Support and install Node.js 22.12 or newer. Close this project before running the script.
+2. Keep the original Hero.zip and A.zip in Downloads. Alternatively place the extracted folders under Unity/Local/Hero and Unity/Local/Motions. The script reuses those folders if present. Optional previously supplied roll GLBs go in Unity/Local/Rolls.
+3. From the repository root run `.\Unity\Record.ps1` in PowerShell. The optional arguments are `-HeroZip`, `-MotionZip` and `-EditorPath` for Unity.exe. Keep the Unity Game view visible at a fixed size until Explorer opens the finished file in Unity/Recordings. The silent H.264 recording labels the takes at 30 fps. A cancelled or failed capture keeps the partial suffix.
 
-The importer recursively reads supported skeletal GLBs and FBXs, takes all animation tracks grouped by clip, and skips exact duplicate files. It maps named bipeds (including common Mixamo names) to the existing articulated rig. Root travel is controlled by the game. The proxy does not transfer finger, facial or cloth channels. A clip with unmapped bones fails import. Check Assets/Resources/Keep/takes.json for the actual list, estimated contact fractions and slots. Unmatched actions have slot -1 and are review-only until assigned. Distinct takes of the same action cycle on successive entries.
+The script extracts only the original ZIPs or reuses existing directories. It installs locked dependencies, bakes the Keep, starts the Unity editor and invokes WarriorImport.Record. For manual use run `.\Unity\Prepare.ps1`, open the Unity folder in Unity Hub and choose **Ashen Vow → Import and record Lost Warrior**. F7 previews and F8 records again in Editor Play mode. Escape cancels. The recording uses the imported humanoid clips in place with the gameplay weapon sockets. It is an animation review, separate from a combat playthrough.
 
-To tune mapping create Local/Motions/motions.json, for example `{"Combat/Cleave.glb":{"slot":9,"contact":0.36}}`. Keys can be relative paths with forward slashes or exact take labels. Slots 0–12 correspond to idle, jog, sprint, guard, drink, hit, death, slash, return cut, heavy, dash, shield bash and roll. Re-run `node Unity/bake.mjs Unity/Local/Motions` from the repository root. This bypasses archive extraction. Run `node Unity/slots.test.mjs` for filename routing tests.
+## Import checks
 
-## Manual preparation without the ZIP helper
+LostWarrior.json records the filenames, sizes and SHA-256 values reported by Drive. Import checks the model and every motion before copying to the local project. A different file, invalid avatar or missing clip raises a Console error. Inspect the affected file under Rig → Configure in Unity. The hero must have a skinned mesh with bone bindings. The recorder rejects native takes with no joint rotation exceeding 0.5 degrees. These checks cannot detect bad finger alignment, clipping, lighting or texture assignments. Review the result visually before distribution.
+
+The provided set has 7 Unity-labelled and 17 UE5-labelled FBXs. Unity retargets them via Humanoid and a manually clocked PlayableGraph. Standard attacks, follow-ups and finishers cycle through variants. Guard cycles shield and sword blocks. Guard plus attack selects shield bash or shield dash. Sprint plus attack selects the sword dash. Right dodge plays on a rightward roll input. Sword Exit plays when idle after defeating the first guard. Death02 plays on player death. The new FBX folder has no sprint loop or roll. Other movement uses the existing rig data. Only one damage opportunity is awarded per committed move, even on a multi-cut recording. Contact times start at 43% of each clip and must be calibrated against Unity playback.
+
+| Motion source | Action |
+| --- | --- |
+| Block_-_with_the_shield_unity.fbx | Block |
+| Sword_-_heavy_combo_unity.fbx | Finish |
+| Sword_Attack_Standing_unity.fbx | Cut |
+| Sword_-_light_combo_unity.fbx | Return |
+| Sword_-_heavy_slash_A_unity.fbx | Finish |
+| Sword_-_light_slash_C_unity.fbx | Cut |
+| Sword_-_dash_slash_ue5.fbx | Dash |
+| Sword_-_slash_C_ue5.fbx | Return |
+| Sword_-_heavy_slash_D_ue5.fbx | Finish |
+| Sword_-_slash_combo_ue5.fbx | Return |
+| Sword_-_slash_ue5.fbx | Cut |
+| Shield_-_bash_ue5.fbx | Bash |
+| Sword_-_light_slash_D_ue5.fbx | Return |
+| Sword_-_light_slash_A_ue5.fbx | Cut |
+| Block_-_with_the_sword_ue5.fbx | Block |
+| Sword_-_slash_B_unity.fbx | Return |
+| Dodge_Right_ue5.fbx | Right |
+| Sword_-_heavy_slash_C_ue5.fbx | Finish |
+| Sword_-_uppercut_slash_ue5.fbx | Cut |
+| Sword_Exit_ue5.fbx | Exit |
+| Sword_-_heavy_slash_B_ue5.fbx | Finish |
+| Shield_-_dash_ue5.fbx | Bash |
+| Sword_-_aerial_combo_ue5.fbx | Return |
+| Death02_ue5.fbx | Dead |
+
+## Alternative proxy-only motion export for other libraries
 
 Install Node 22.12 or later, Unity 2022.3.62f1 and Windows Build Support. From the repository root in PowerShell run
 
@@ -23,7 +54,7 @@ npm ci
 node Unity/bake.mjs "D:\Animations"
 ```
 
-Use the actual folder containing the animation GLBs or FBXs. Source files stay in place. Unknown joint names fail with a list of available bones. Without the folder argument it uses a procedural roll for diagnostics. That path does not test imported rolls.
+Use a separate library of animation GLBs or FBXs. Do not bake A.zip here as that would duplicate native clips. Source files stay in place. Unknown joint names fail with a list of available bones. Without the folder argument it uses a procedural roll for diagnostics. That path does not test imported rolls.
 
 The exporter reuses the repository's stonework, rigged armour sections, cape, weapons, existing sampled motions, textures and three recordings. It generates a local resource pack. It does not require Blender. Use the Unity Hub **Add** button to open the Unity directory after export. Keep the built-in renderer and legacy Input Manager enabled. Play from an empty scene. The runtime creates the Keep on scene load.
 

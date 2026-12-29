@@ -65,7 +65,7 @@ public sealed class Fighter {
     public Move move;
     public Vector3 pos, previous, facing, velocity;
     public Edge edge;
-    public bool hit, parry, sound;
+    public bool hit, parry, sound,rightStep;
     public Stroke Stroke => Ashen.Stroke.Moves[(int)move];
     public float Progress => Clamp01(age/Max(.001f,duration));
     public bool Ready => state==Act.Free || state==Act.Block;
@@ -117,6 +117,7 @@ public sealed class Fighter {
         if(state==Act.Block&&!c.block) Enter(Act.Free);
         var a=pending;
         if(a==Intent.Roll && stamina>=24){
+            rightStep=Vector3.Dot(dodge,Vector3.Cross(Vector3.up,facing))>.72f;
             Pay(24); Enter(Act.Roll,.56f); facing=dodge; rollTake++;
         } else if(a==Intent.Drink && flasks>0 && hp<maxHP) Enter(Act.Drink,1.10f);
         else if(a==Intent.Cut||a==Intent.Bash||a==Intent.Dash){

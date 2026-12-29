@@ -18,7 +18,8 @@ public static class VowTools {
         if(string.IsNullOrEmpty(root)) return;
         var fbx=Directory.GetFiles(root,"*",SearchOption.AllDirectories)
             .Where(s=>s.EndsWith(".fbx",StringComparison.OrdinalIgnoreCase)).ToArray();
-        string selected=fbx.Length==1?fbx[0]:EditorUtility.OpenFilePanel("Select the rigged player FBX",root,"fbx");
+        string selected=fbx.FirstOrDefault(p=>Path.GetFileName(p).Equals("LostWarrior.fbx",StringComparison.OrdinalIgnoreCase))
+            ??(fbx.Length==1?fbx[0]:EditorUtility.OpenFilePanel("Select the rigged player FBX",root,"fbx"));
         if(string.IsNullOrEmpty(selected)) return;
         if(!fbx.Contains(selected.Replace('/','\\'),StringComparer.OrdinalIgnoreCase) &&
            !fbx.Contains(selected,StringComparer.OrdinalIgnoreCase))
@@ -30,6 +31,8 @@ public static class VowTools {
         Directory.CreateDirectory(Path.GetDirectoryName(path));
         File.Copy(selected,path);
         foreach(string file in Directory.GetFiles(root,"*",SearchOption.AllDirectories)){
+            var folders=Path.GetRelativePath(root,file).Split(Path.DirectorySeparatorChar);
+            if(folders.Any(part=>part.Equals("Renders",StringComparison.OrdinalIgnoreCase)||part.Equals("Animation",StringComparison.OrdinalIgnoreCase))) continue;
             if(!extensions.Contains(Path.GetExtension(file).ToLowerInvariant())) continue;
             string dest=Dest(file);
             Directory.CreateDirectory(Path.GetDirectoryName(dest));
@@ -41,6 +44,9 @@ public static class VowTools {
             if(!tex) continue;
             tex.GetSourceTextureWidthAndHeight(out int width,out int height);
             if(Math.Max(width,height)>16384) throw new InvalidOperationException("Texture exceeds Unity's import limit: "+tex.assetPath);
+            string map=Path.GetFileNameWithoutExtension(tex.assetPath).ToLowerInvariant();
+            if(map.Contains("normal")) tex.textureType=TextureImporterType.NormalMap;
+            if(new[]{"roughness","metallic","normal","opacity","displacement","ao"}.Any(term=>map.EndsWith(term))) tex.sRGBTexture=false;
             tex.maxTextureSize=16384;
             tex.npotScale=TextureImporterNPOTScale.None;
             tex.textureCompression=TextureImporterCompression.Uncompressed;
@@ -61,7 +67,10 @@ public static class VowTools {
         if(!animator || !animator.avatar || !animator.avatar.isValid || !animator.avatar.isHuman)
             throw new InvalidOperationException("Map the imported FBX as Humanoid in Rig > Configure and save it as "+Hero+"/Player.prefab");
         var instance=(GameObject)PrefabUtility.InstantiatePrefab(player);
-        try { PrefabUtility.SaveAsPrefabAsset(instance,Hero+"/Player.prefab"); }
+        try {
+            WarriorMaterials.Restore(instance);
+            PrefabUtility.SaveAsPrefabAsset(instance,Hero+"/Player.prefab");
+        }
         finally { UnityEngine.Object.DestroyImmediate(instance); }
         Debug.Log("Hero imported. Verify material assignments, armour, handedness and scale before release.");
     }
