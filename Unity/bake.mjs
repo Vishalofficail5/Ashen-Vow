@@ -55,7 +55,7 @@ function mesh(m){
   for(let i=0;i<t.length;i+=3) [t[i+1],t[i+2]]=[t[i+2],t[i+1]]
   chunks.push(Buffer.from(t.buffer))
 }
-architecture()
+architecture(true)
 ints(103,scene.children.length)
 for(const m of scene.children) mesh(m)
 ints(obstacles.length)

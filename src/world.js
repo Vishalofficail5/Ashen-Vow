@@ -273,7 +273,7 @@ function rubble(x, z, r) {
     rand(0, 3),
   )
 }
-export function architecture() {
+export function architecture(extend = false) {
   skyline()
   w.box(0, -3.5, 15, 10.6, 7, 13, stone)
   w.cyl(0, -12, 0, 12, 12, 11.8, stone, 0, 64)
@@ -335,6 +335,26 @@ export function architecture() {
       r = rand(15, 32)
     if (cos(a) > 0.83) continue
     w.cyl(r * sin(a), -35, r * cos(a), rand(3, 7), rand(26, 37), rand(1, 3), gray, 0, 7)
+  }
+  if (extend) {
+    // Accessible past the old nine steps. Keep the original random stream intact.
+    w.box(0,-2.52,-18,7.6,8,8,stone)
+    w.cyl(0,-8.52,-29,10,10,9.6,gray,0,64)
+    for (let side of [-1,1]) {
+      for(let i=0;i<8;i++) w.box(3.62*side,1.81,-14.7-i,.44,.66,.98,rock())
+      for(let i=0;i<9;i++){
+        let theta=.48+i*.315, x=9.2*sin(theta)*side,z=-29+9.2*cos(theta)
+        pillar(x,z,rand(2.2,7.5),.69,i%3===0)
+        if(i%2===0) banner(x*.96,5.65,z,1.14,2.84)
+        for(let j=0;j<7;j++) {
+          const r=rand(7.45,8.4)
+          // Fallen masonry on the raised court.
+          w.box(side*r*sin(theta)+rand(-.36,.36),1.55,-29+r*cos(theta)+rand(-.3,.3),
+            rand(.15,.42),rand(.16,.48),rand(.16,.54),rock(),1,theta)
+        }
+      }
+    }
+    arch(w,0,6.2,-38,3.5,5,.9,1.7)
   }
   w.mesh(scene, worldMat).renderOrder = 5
 }
