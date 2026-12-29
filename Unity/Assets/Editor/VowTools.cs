@@ -12,7 +12,8 @@ public static class VowTools {
 
     [MenuItem("Ashen Vow/Import humanoid from D drive")]
     public static void ImportHero(){
-        string root=@"D:\Hero";
+        string root=Path.GetFullPath("Local/Hero");
+        if(!Directory.Exists(root)) root=@"D:\Hero";
         if(!Directory.Exists(root)) root=EditorUtility.OpenFolderPanel("Hero source folder","","");
         if(string.IsNullOrEmpty(root)) return;
         var fbx=Directory.GetFiles(root,"*",SearchOption.AllDirectories)

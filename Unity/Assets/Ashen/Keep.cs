@@ -4,7 +4,7 @@ using System.IO;
 using static UnityEngine.Mathf;
 
 namespace Ashen {
-public sealed class Keep : MonoBehaviour {
+public sealed partial class Keep : MonoBehaviour {
     Fighter hero,guard;
     Tactics mind;
     Rig playerRig,guardRig;
@@ -148,6 +148,10 @@ public sealed class Keep : MonoBehaviour {
     }
     void Note(string s,float seconds=1){note=s;noteTime=seconds;}
     void Update(){
+        if(reviewing){if(Input.GetKeyDown(KeyCode.Escape)) cancelReview=true;return;}
+        if(Input.GetKeyDown(KeyCode.F7)||Input.GetKeyDown(KeyCode.F8)){
+            StartCoroutine(ShowTakes(Input.GetKeyDown(KeyCode.F8)));return;
+        }
         float dt=Min(.1f,Time.unscaledDeltaTime);
         if(Input.GetKeyDown(KeyCode.F10)) Application.Quit();
         if(Input.GetKeyDown(KeyCode.M)) audioOut.mute=!audioOut.mute;
@@ -291,6 +295,7 @@ public sealed class Keep : MonoBehaviour {
     GUIStyle style;
     void OnGUI(){
         if(hero==null||Event.current.type!=EventType.Repaint) return;
+        if(reviewing){ReviewLabel();return;}
         float scale=Min(Screen.width/960f,Screen.height/540f);
         GUI.matrix=Matrix4x4.Scale(new Vector3(scale,scale,1));
         float w=Screen.width/scale,h=Screen.height/scale;

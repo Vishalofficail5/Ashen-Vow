@@ -36,6 +36,32 @@ public sealed class Rig {
         public static Key Mix(Key a,Key b,float t)=>new Key{
             p=Vector3.Lerp(a.p,b.p,t),q=Quaternion.Slerp(a.q,b.q,t)};
     }
+    [Serializable] public class Take { public string name; public int slot; public float duration,contact; }
+    [Serializable] class Index { public Take[] takes; }
+    public Take[] Takes {get;private set;}=Array.Empty<Take>();
+    public bool HasHero=>skin!=null;
+    public void Visible(bool visible)=>root.gameObject.SetActive(visible);
+    readonly int[] current=new int[13], counter=new int[13];
+    readonly System.Collections.Generic.List<int>[] choices=new System.Collections.Generic.List<int>[13];
+    void Choose(int slot){
+        if(choices[slot].Count>0) current[slot]=choices[slot][counter[slot]++%choices[slot].Count];
+    }
+    void FitEquipment(){
+        skin?.Follow();
+        if(bones.Length>15){
+            bones[15].position=skin!=null?skin.Palm:bones[10].position;
+            bones[15].localRotation*=Quaternion.Euler(0,180,0);
+        }
+    }
+    public void Review(int index,float t,Vector3 position){
+        root.SetPositionAndRotation(position,Quaternion.identity);
+        for(int i=0;i<bones.Length;i++){
+            var k=Sample(index+13,t,i);
+            bones[i].SetLocalPositionAndRotation(k.p,k.q);
+        }
+        cloth.SetFloat("_Motion",Takes[index].slot==12?Sin(t*PI):.1f);
+        FitEquipment();
+    }
     readonly Transform[] bones;
     readonly Key[] start;
     readonly Key[][] clips;
@@ -62,18 +88,29 @@ public sealed class Rig {
             var keys=clips[i]=new Key[r.ReadInt32()*bones.Length];
             for(int j=0;j<keys.Length;j++) keys[j]=new Key(r);
         }
-        if(!enemy){skin=HeroSkin.TryBind(root,bones);Shield.Fit(bones[15]);}
+        for(int j=0;j<13;j++){choices[j]=new System.Collections.Generic.List<int>();current[j]=j;}
+        if(!enemy){
+            var manifest=Resources.Load<TextAsset>("Keep/takes");
+            if(manifest) Takes=JsonUtility.FromJson<Index>(manifest.text).takes;
+            if(Takes.Length!=clips.Length-13) throw new InvalidDataException("Rebake motions and keep.bytes together");
+            for(int i=0;i<Takes.Length;i++){
+                int slot=Takes[i].slot;
+                if(slot>=0) choices[slot].Add(i+13);
+            }
+            skin=HeroSkin.TryBind(root,bones);Shield.Fit(bones[15]);
+        }
     }
     Key Sample(int clip,float t,int joint){
         var data=clips[clip]; int n=bones.Length;
         float f=Clamp01(t)*(data.Length/n-1);
         return Key.Mix(data[FloorToInt(f)*n+joint],data[CeilToInt(f)*n+joint],f-Floor(f));
     }
-    public void Reset(){last=-1; held[0]=held[1]=false;}
+    public void Reset(){last=-1;Array.Clear(counter,0,counter.Length); held[0]=held[1]=false;}
     public Edge Pose(Fighter a,float dt,float clock){
         root.position=a.pos;
         bool first=last<0;
-        if(last!=a.serial){
+        bool changed=last!=a.serial;
+        if(changed){
             entry=root.rotation;
             for(int i=0;i<bones.Length;i++) start[i]=new Key(bones[i]);
             last=a.serial;
@@ -94,17 +131,30 @@ public sealed class Rig {
             case Act.Drink:clip=4;break;
             case Act.Recoil:case Act.Broken:clip=5;break;
             case Act.Dead:clip=6;break;
-            case Act.Roll:clip=clips.Length>13?13+(a.rollTake-1)%(clips.Length-13):12;break;
+            case Act.Roll:clip=12;break;
             default:t=Repeat(clock/2.5f,1);break;
+        }
+        if(changed){
+            Choose(clip);
+            if(a.Ready){Choose(1);Choose(2);}
+        }
+        int take=current[clip];
+        if(take>=13){
+            var info=Takes[take-13];
+            if(clip==0) t=Repeat(a.age/info.duration,1);
+            if(a.state==Act.Strike){
+                float contact=info.contact;
+                t=t<.43f?contact*t/.43f:contact+(1-contact)*(t-.43f)/.57f;
+            }
         }
         float blend=first?1:SmoothStep(0,1,a.age/(a.state==Act.Roll?.065f:.109f));
         float step=Vector3.SignedAngle(a.facing,a.velocity,Vector3.up);
         bool reverse=Abs(step)>100;
         if(reverse) step-=Sign(step)*180;
         for(int i=0;i<bones.Length;i++){
-            var k=Sample(clip,t,i);
+            var k=Sample(take,t,i);
             if(a.Ready && (clip==0 || (i>=4 && i<=7))){
-                var gait=Key.Mix(Sample(1,reverse?1-a.phase:a.phase,i),Sample(2,reverse?1-a.phase:a.phase,i),Clamp01((a.pace-4)*.5f));
+                var gait=Key.Mix(Sample(current[1],reverse?1-a.phase:a.phase,i),Sample(current[2],reverse?1-a.phase:a.phase,i),Clamp01((a.pace-4)*.5f));
                 if(i==4||i==6) gait.q=Quaternion.AngleAxis(step,Vector3.up)*gait.q;
                 k=Key.Mix(k,gait,Clamp01(a.pace/2));
             }
@@ -127,12 +177,7 @@ public sealed class Rig {
         for(int i=0;i<2;i++) Plant(a,i);
         sway=Lerp(sway,a.pace*.15f+(a.state==Act.Roll?1:0),1-Exp(-8*dt));
         cloth.SetFloat("_Motion",sway);
-        skin?.Follow();
-        if(!a.enemy){
-            bones[15].position=skin!=null?skin.Palm:bones[10].position;
-            // Source shield faces local -Z after the coordinate conversion.
-            bones[15].localRotation*=Quaternion.Euler(0,180,0);
-        }
+        FitEquipment();
         var blade=bones[14];
         if(a.state==Act.Strike && a.move==Move.Bash){
             var shield=bones[15];

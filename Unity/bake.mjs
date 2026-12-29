@@ -8,7 +8,7 @@ import { architecture, obstacles } from '../src/world.js'
 import { knight } from '../src/knight.js'
 import { scene, fires } from '../src/render.js'
 import { check } from './contracts.mjs'
-import { readRoll } from './roll.mjs'
+import { readTakes } from './roll.mjs'
 
 const root = dirname(fileURLToPath(import.meta.url))
 const out = join(root,'Assets/Resources/Keep')
@@ -20,18 +20,22 @@ for(const name of readdirSync(assets)){
 }
 const json=name=>JSON.parse(readFileSync(join(assets,name+'.json'),'utf8'))
 console.log(check(json('motions'),json('mercenary'),readFileSync(join(root,'Assets/Ashen/Combat.cs'),'utf8')))
-const rolls=[], seen = new Set()
+const takes=[],seen=new Set(),duplicates=[]
 if(process.argv[2]){
-  const dir = resolve(process.argv[2])
-  for(const name of readdirSync(dir).sort()){
-    if(!/^Dodge.*roll.*\.glb$/i.test(name)) continue
+  const dir=resolve(process.argv[2])
+  const files=readdirSync(dir,{recursive:true}).map(n=>n.replaceAll('\\','/')).sort()
+  const overrides=files.includes('motions.json')?JSON.parse(readFileSync(join(dir,'motions.json'),'utf8')):{}
+  for(const name of files){
+    if(!/\.(glb|fbx)$/i.test(name)||/(^|\/)__MACOSX\/|(^|\/)\._/.test(name)) continue
     const bytes=readFileSync(join(dir,name))
     const id=createHash('sha256').update(bytes).digest('hex')
-    if(seen.has(id)) continue
-    rolls.push(await readRoll(bytes,name))
+    if(seen.has(id)){duplicates.push(name);continue}
+    const imported=await readTakes(bytes,name,overrides)
+    for(const item of imported) console.log(item.name, 'slot',item.slot,'seconds',item.duration.toFixed(2))
+    takes.push(...imported)
     seen.add(id)
   }
-  if(!rolls.length) throw Error('No Dodge*roll*.glb clips found in '+dir)
+  if(!takes.length) throw Error('No skeletal GLB or FBX clips in '+dir)
 }
 const chunks=[]
 function ints(...v){chunks.push(Buffer.from(Int32Array.from(v).buffer))}
@@ -82,10 +86,10 @@ function rig(enemy){
     }
   }
   // The runtime remaps frame 0.43 to each move's exact impact time.
-  const list=['idle','jog','sprint','guard','heal','hit','dead','swing','swing','swing','swing','swing','roll',...rolls]
+  const list=['idle','jog','sprint','guard','heal','hit','dead','swing','swing','swing','swing','swing','roll',...(enemy?[]:takes)]
   ints(list.length)
   for(let j=0;j<list.length;j++){
-    const custom=j>=13, state=j===1||j===2?'idle':custom?'roll':list[j]
+    const custom=j>=13, state=j===1||j===2?'idle':custom?list[j].slot===12?'roll':list[j].slot===3?'guard':'idle':list[j]
     const frames=custom?list[j].frames:state==='idle'?91:61
     ints(frames)
     for(let i=0;i<frames;i++){
@@ -94,7 +98,17 @@ function rig(enemy){
         baking:true, move:j===1 ? .75 : j===2 ? 1 : 0,state,combo:state==='swing'?j-7:0,
         age:p,progress:p,stride:p,duration:1,impact:.43,yaw:0,dodgeYaw:0
       })
-      if(custom) list[j].apply(k.bones,p)
+      if(custom){
+        list[j].apply(k.bones,p)
+        if(shield) {
+          // Shield faces left at rest and follows the forearm toward the opponent in defence.
+          k.root.updateMatrixWorld(true)
+          const target=new T.Vector3(-1,0,-.14)
+          if(list[j].slot===3||list[j].slot===11) target.set(-.14,.04,-1)
+          target.normalize().applyQuaternion(shield.parent.getWorldQuaternion(new T.Quaternion()).invert())
+          shield.quaternion.setFromUnitVectors(new T.Vector3(0,0,1),target)
+        }
+      }
       else if(j===12){
         // Retain the full somersault when no external take has been imported.
         roll.rotation.x=-2*Math.PI*p*p*(3-2*p)
@@ -107,4 +121,7 @@ function rig(enemy){
 rig(false)
 rig(true)
 writeFileSync(join(out,'keep.bytes'),Buffer.concat(chunks))
-console.log('Exported Keep, both rigs and',rolls.length,'unique roll takes')
+const manifest={takes:takes.map(({name,slot,duration,contact})=>({name,slot,duration,contact})),duplicates}
+writeFileSync(join(out,'takes.json'),JSON.stringify(manifest,null,2))
+console.log('Exported Keep, both rigs and',takes.length,'takes. Duplicate files:',duplicates.length)
+if(takes.some(t=>t.slot<0)) console.warn('Unassigned takes are review-only. Set their slots in motions.json before gameplay testing.')
