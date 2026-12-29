@@ -2,15 +2,15 @@
 
 This is an in-progress Unity 2022.3 LTS port of the Cinderfall Keep duel. The existing Node desktop app still runs from the repository root. The Unity project has its own C# simulation and built-in rendering pipeline. Nothing here deploys the browser game.
 
-## Lost Warrior • Windows recording
+## Lost Warrior • Windows game and recording
 
 This branch contains code only. Keep the original licensed model, textures and animation files local. Unity must have a valid Humanoid Avatar and a skinned hero. An unrigged mesh will need rigging before the capture can proceed.
 
 1. Install and activate Unity 2022.3.62f1 with Windows Build Support and install Node.js 22.12 or newer. Close this project before running the script.
 2. Keep the original Hero.zip and A.zip in Downloads. Alternatively place the extracted folders under Unity/Local/Hero and Unity/Local/Motions. The script reuses those folders if present. Optional previously supplied roll GLBs go in Unity/Local/Rolls.
-3. From the repository root run `.\Unity\Record.ps1` in PowerShell. The optional arguments are `-HeroZip`, `-MotionZip` and `-EditorPath` for Unity.exe. Keep the Unity Game view visible at a fixed size until Explorer opens the finished file in Unity/Recordings. The silent H.264 recording labels the takes at 30 fps. A cancelled or failed capture keeps the partial suffix.
+3. From the repository root run `.\Unity\Record.ps1 -BuildGame` in PowerShell. The Windows player should appear at `Unity/Build/AshenVow.exe`. Keep all files in that folder together. Omit `-BuildGame` for recording alone. The optional arguments are `-HeroZip`, `-MotionZip` and `-EditorPath` for Unity.exe. Keep the Unity Game view visible at a fixed size until Explorer opens the finished file in Unity/Recordings. The silent H.264 recording labels the takes at 30 fps. A cancelled or failed capture keeps the partial suffix.
 
-The script extracts only the original ZIPs or reuses existing directories. It installs locked dependencies, bakes the Keep, starts the Unity editor and invokes WarriorImport.Record. For manual use run `.\Unity\Prepare.ps1`, open the Unity folder in Unity Hub and choose **Ashen Vow → Import and record Lost Warrior**. F7 previews and F8 records again in Editor Play mode. Escape cancels. The recording uses the imported humanoid clips in place with the gameplay weapon sockets. It is an animation review, separate from a combat playthrough.
+The script extracts only the original ZIPs or reuses existing directories. It installs locked dependencies, bakes the Keep, starts the Unity editor and invokes WarriorImport.BuildAndRecord when the build switch is supplied. The build checks the 24-source library, hero and shield before creating the Windows player. F7 in the game plays the labelled animation review. For manual use run `.\Unity\Prepare.ps1`, open the Unity folder in Unity Hub and choose **Ashen Vow → Import and record Lost Warrior**. F7 previews and F8 records again in Editor Play mode. Escape cancels. The recording uses the imported humanoid clips in place with the gameplay weapon sockets. It is an animation review, separate from a combat playthrough.
 
 ## Import checks
 

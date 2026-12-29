@@ -1,4 +1,5 @@
 param(
+    [switch]$BuildGame,
     [string]$HeroZip = (Join-Path $HOME 'Downloads\Hero.zip'),
     [string]$MotionZip = (Join-Path $HOME 'Downloads\A.zip'),
     [string]$EditorPath = "$env:ProgramFiles\Unity\Hub\Editor\2022.3.62f1\Editor\Unity.exe"
@@ -11,6 +12,7 @@ if (!(Test-Path -LiteralPath $EditorPath -PathType Leaf)) {
 if (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'Temp\UnityLockfile')) {
     throw 'Close this Unity project before running Record.ps1.'
 }
-$arguments = '-projectPath "' + $PSScriptRoot + '" -executeMethod WarriorImport.Record'
+$entry = if ($BuildGame) { 'WarriorImport.BuildAndRecord' } else { 'WarriorImport.Record' }
+$arguments = '-buildTarget Win64 -projectPath "' + $PSScriptRoot + '" -executeMethod ' + $entry
 Start-Process -FilePath $EditorPath -ArgumentList $arguments
 Write-Host 'Keep the Game view open during capture. A completed MP4 opens in Explorer.'

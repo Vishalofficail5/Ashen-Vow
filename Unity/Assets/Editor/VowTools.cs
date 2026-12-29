@@ -76,16 +76,29 @@ public static class VowTools {
     }
 
     [MenuItem("Ashen Vow/Build Windows player")]
-    public static void Build(){
+    public static void Build(){BuildVerifiedPlayer();}
+    public static bool BuildVerifiedPlayer(){
+        var bank=AssetDatabase.LoadAssetAtPath<Ashen.WarriorLibrary>(Hero+"/Warrior.asset");
+        var player=AssetDatabase.LoadAssetAtPath<GameObject>(Hero+"/Player.prefab");
+        if(!bank || bank.sources!=24 || bank.entries==null || bank.entries.Length<24 ||
+           bank.entries.Any(e=>e==null || !e.motion || !e.motion.humanMotion) ||
+           !player || !player.GetComponentInChildren<Animator>() ||
+           !AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Resources/VowShield.png"))
+            throw new InvalidOperationException("Build requires Lost Warrior, shield and all 24 humanoid motion sources.");
         if(!File.Exists("Assets/Resources/Keep/keep.bytes")) throw new FileNotFoundException("Bake the Keep first");
         if(!File.Exists(ScenePath)){
-            if(!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+            if(!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return false;
             var scene=EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Single);
-            if(!EditorSceneManager.SaveScene(scene,ScenePath)) return;
+            if(!EditorSceneManager.SaveScene(scene,ScenePath)) return false;
         }
+        Directory.CreateDirectory("Build");
         PlayerSettings.enableFrameTimingStats=true;
         PlayerSettings.productName="Ashen Vow";
         var result=BuildPipeline.BuildPlayer(new[]{ScenePath},"Build/AshenVow.exe",BuildTarget.StandaloneWindows64,BuildOptions.None);
         if(result.summary.result!=BuildResult.Succeeded) throw new Exception("Windows build failed. Check the Unity console.");
+        if(!File.Exists("Build/AshenVow.exe") || !Directory.Exists("Build/AshenVow_Data"))
+            throw new IOException("Incomplete Windows player output.");
+        Debug.Log("Windows player: "+Path.GetFullPath("Build/AshenVow.exe"));
+        return true;
     }
 }

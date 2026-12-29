@@ -24,10 +24,24 @@ public static class WarriorImport {
         return path;
     }
 
+    [MenuItem("Ashen Vow/Build Windows game and record Lost Warrior")]
+    public static void BuildAndRecord(){
+        if(EditorApplication.isPlayingOrWillChangePlaymode) throw new InvalidOperationException("Exit Play mode before building.");
+        if(EditorUserBuildSettings.activeBuildTarget!=BuildTarget.StandaloneWindows64)
+            throw new InvalidOperationException("Select Windows x86_64 as the active build target.");
+        Import();
+        if(!VowTools.BuildVerifiedPlayer()) return;
+        // Start on a fresh editor update after the player build restores the scene.
+        EditorApplication.delayCall+=BeginReview;
+    }
+
     [MenuItem("Ashen Vow/Import and record Lost Warrior")]
     public static void Record(){
         if(EditorApplication.isPlayingOrWillChangePlaymode) throw new InvalidOperationException("Stop Play mode before importing.");
         Import();
+        BeginReview();
+    }
+    static void BeginReview(){
         EditorApplication.ExecuteMenuItem("Window/General/Game");
         SessionState.SetBool("Vow.Record",true);
         EditorApplication.isPlaying=true;
