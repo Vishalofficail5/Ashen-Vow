@@ -521,7 +521,8 @@ export function knight(boss = false) {
     if (state === 'roar') wind = sin(PI * p)
     let handSide = combo === 1 ? -1 : 1
     let heal = state === 'heal' ? smooth(p * 4) * (1 - smooth((p - 0.69) * 3.25)) : 0
-    stride += dt * (boss ? 6.8 : 10.3) * (0.75 + 0.48 * move)
+    if (actor.baking) stride = actor.stride * TAU
+    else stride += dt * (boss ? 6.8 : 10.3) * (0.75 + 0.48 * move)
     let breath = sin(2.51 * t) * 0.012
     let hurt = hit ? sin(PI * p) : 0
     let lunge = strike * 0.16

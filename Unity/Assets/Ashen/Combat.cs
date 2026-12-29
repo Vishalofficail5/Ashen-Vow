@@ -145,8 +145,9 @@ public sealed class Fighter {
         if(state==Act.Strike){
             var s=Stroke;
             if(age<s.meet-(enemy?.235f:.115f)) Turn(aim,dt*(enemy?5:8));
-            float k=Clamp01((age-s.meet+.275f)/.315f);
-            float travel=6*k*(1-k)*s.reach/.315f;
+            float span=Min(.315f,s.meet+.04f);
+            float k=Clamp01(1+(age-s.meet-.04f)/span);
+            float travel=6*k*(1-k)*s.reach/span;
             if(distance>1.24f) pos+=(facing*travel+velocity*.48f)*dt;
         }
     }

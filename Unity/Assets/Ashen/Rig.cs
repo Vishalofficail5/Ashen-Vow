@@ -46,6 +46,7 @@ public sealed class Rig {
     readonly Material cloth;
     int last=-1;
     float sway;
+    Quaternion entry;
     public Rig(BinaryReader r,Transform arena,bool enemy,Material metal,Material cape){
         root=Pack.Child(arena,enemy?"Keep Guard":"Vow");
         cloth=new Material(cape);
@@ -70,12 +71,14 @@ public sealed class Rig {
     }
     public void Reset(){last=-1; held[0]=held[1]=false;}
     public Edge Pose(Fighter a,float dt,float clock){
-        root.position=a.pos;root.rotation=Quaternion.LookRotation(a.facing);
+        root.position=a.pos;
         bool first=last<0;
         if(last!=a.serial){
+            entry=root.rotation;
             for(int i=0;i<bones.Length;i++) start[i]=new Key(bones[i]);
             last=a.serial;
         }
+        root.rotation=Quaternion.Slerp(entry,Quaternion.LookRotation(a.facing),first?1:SmoothStep(0,1,a.age/.082f));
         float speed=(a.pos-a.previous).magnitude/Max(.0001f,dt);
         a.pace=Lerp(a.pace,a.Ready?speed:0,1-Exp(-16*dt));
         a.phase=Repeat(a.phase+dt*a.pace/2.75f,1);

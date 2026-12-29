@@ -7,6 +7,7 @@ import { createHash } from 'node:crypto'
 import { architecture, obstacles } from '../src/world.js'
 import { knight } from '../src/knight.js'
 import { scene, fires } from '../src/render.js'
+import { check } from './contracts.mjs'
 import { readRoll } from './roll.mjs'
 
 const root = dirname(fileURLToPath(import.meta.url))
@@ -17,6 +18,8 @@ for(const name of readdirSync(assets)){
   if(name.endsWith('.mp3')) copyFileSync(join(assets,name),join(out,name.split(/[-_]/)[0]+'.mp3'))
   if(['brick.jpg','paving.jpg','weather.jpg'].includes(name)) copyFileSync(join(assets,name),join(out,name))
 }
+const json=name=>JSON.parse(readFileSync(join(assets,name+'.json'),'utf8'))
+console.log(check(json('motions'),json('mercenary'),readFileSync(join(root,'Assets/Ashen/Combat.cs'),'utf8')))
 const rolls=[], seen = new Set()
 if(process.argv[2]){
   const dir = resolve(process.argv[2])
@@ -88,7 +91,7 @@ function rig(enemy){
     for(let i=0;i<frames;i++){
       const p=i/(frames-1)
       k.pose(p*(j===0?2.5:1),1,{
-        move:j===1?.75:j===2?1:0,state,combo:state==='swing'?j-7:0,
+        baking:true, move:j===1 ? .75 : j===2 ? 1 : 0,state,combo:state==='swing'?j-7:0,
         age:p,progress:p,stride:p,duration:1,impact:.43,yaw:0,dodgeYaw:0
       })
       if(custom) list[j].apply(k.bones,p)
