@@ -1,0 +1,13 @@
+/Library/
+/Logs/
+/Temp/
+/UserSettings/
+/Build*/
+/obj/
+/Recordings/
+/Assets/Resources/Keep/
+/Assets/Resources/Keep.meta
+/Assets/Resources/Hero/
+/Assets/Resources/Hero.meta
+*.csproj
+*.sln
