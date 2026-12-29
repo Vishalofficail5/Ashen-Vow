@@ -156,10 +156,14 @@ public sealed class Tactics {
     readonly float[] timers=new float[Stroke.Moves.Length];
     int flank=1, choices;
     Move last=Move.Follow;
+    bool armed;
     float pressure,wait=.52f,retreat,defend;
     public void Contact(bool blocked){
         pressure+=blocked?1.1f:1;
-        if(pressure>=1.48f && defend<=0) defend=.66f;
+        if(pressure>=1.48f && defend<=0){
+            defend=.66f;
+            armed=true;
+        }
     }
     public void Step(Fighter g,Vector3 aim,float d,float dt){
         wait-=dt; retreat-=dt;
@@ -167,14 +171,14 @@ public sealed class Tactics {
         for(int i=0;i<timers.Length;i++) timers[i]-=dt;
         if(!g.Ready) return;
         g.Turn(aim,dt*7);
-        bool counter=g.state==Act.Block && pressure>=1.65f && defend<.36f;
+        bool counter=g.state==Act.Block && armed && defend<.36f && d<2.49f && timers[(int)Move.Counter]<=0;
         bool back=g.stamina<20 || retreat>0;
         if(defend>0 && !back){
             defend-=dt;
             if(g.state!=Act.Block) g.Enter(Act.Block);
             if(!counter){ Walk(g,aim,d<1.7f?-.7f:.12f,.53f,dt); return; }
         }
-        if(g.state==Act.Block) g.Enter(Act.Free);
+        if(g.state==Act.Block) {g.Enter(Act.Free); armed=false;}
         if((wait<=0||counter)&&!back&&Vector3.Dot(g.facing,aim)>.90f){
             Move choice=Move.Quick; float best=-100;
             for(int i=(int)Move.Quick;i<timers.Length;i++){
@@ -190,7 +194,7 @@ public sealed class Tactics {
                 g.StartMove(choice); choices++; last=choice; flank=-flank;
                 timers[(int)choice]=choice==Move.Quick?2:3.65f;
                 wait=g.duration+(choice==Move.Pair?1.55f:.35f);
-                retreat=wait-.09f; pressure=defend=0; return;
+                retreat=wait-.09f; armed=false; pressure=defend=0; return;
             }
         }
         Walk(g,aim,back||d<1.59f?-1.75f:d>4?3.42f:d>2.28f?1.68f:0,d>4?0:1.26f,dt);

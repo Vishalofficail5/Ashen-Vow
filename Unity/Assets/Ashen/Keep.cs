@@ -12,6 +12,10 @@ public sealed class Keep : MonoBehaviour {
     Transform gate;
     Camera lens;
     AudioSource audioOut;
+    ParticleSystem sparks;
+    readonly float[] samples=new float[300];
+    int nextSample;
+    float p95;
     AudioClip swing,hit,steel;
     Light key;
     float yaw, pitch, clock, freeze, debt, kick, noteTime, focus;
@@ -46,6 +50,15 @@ public sealed class Keep : MonoBehaviour {
         lens.nearClipPlane=.065f; lens.farClipPlane=220; lens.fieldOfView=59;
         lens.clearFlags=CameraClearFlags.Skybox;
         audioOut=gameObject.AddComponent<AudioSource>();
+        sparks=Pack.Child(transform,"Blade impacts").gameObject.AddComponent<ParticleSystem>();
+        sparks.Stop(true,ParticleSystemStopBehavior.StopEmittingAndClear);
+        var emission=sparks.emission; emission.enabled=false;
+        var fx=sparks.main;
+        fx.playOnAwake=false; fx.loop=false; fx.maxParticles=36;
+        fx.simulationSpace=ParticleSystemSimulationSpace.World; fx.gravityModifier=1.4f;
+        var sr=sparks.GetComponent<ParticleSystemRenderer>();
+        sr.renderMode=ParticleSystemRenderMode.Stretch; sr.velocityScale=.035f;
+        sr.sharedMaterial=new Material(Resources.Load<Shader>("Impact"));
         swing=Resources.Load<AudioClip>("Keep/daviddumaisaudio");
         hit=Resources.Load<AudioClip>("Keep/olivia");
         steel=Resources.Load<AudioClip>("Keep/freesound");
@@ -148,6 +161,11 @@ public sealed class Keep : MonoBehaviour {
             FrameTimingManager.CaptureFrameTimings();
             if(FrameTimingManager.GetLatestTimings(1,timings)>0){cpu=(float)timings[0].cpuFrameTime; gpu=(float)timings[0].gpuFrameTime;}
             frame=Lerp(frame,Time.unscaledDeltaTime*1000,.1f);
+            samples[nextSample++]=Time.unscaledDeltaTime*1000;
+            if(nextSample==samples.Length){
+                System.Array.Sort(samples);
+                p95=samples[284];nextSample=0;
+            }
         }
         if((Input.GetKeyDown(KeyCode.Q)||Input.GetMouseButtonDown(2))&&guard.hp>0){manual=true;locked=!locked;}
         int Key(KeyCode k)=>Input.GetKey(k)?1:0;
@@ -212,6 +230,16 @@ public sealed class Keep : MonoBehaviour {
         audioOut.PlayOneShot(clang?steel:hit,.67f);
         freeze=result==Impact.Block?.026f:result==Impact.Parry||result==Impact.Kill?.085f:a.Stroke.shock>=40?.067f:.042f;
         kick=freeze;
+        for(int i=0;i<(clang?9:4);i++){
+            float angle=i*2.39996f;
+            var pulse=new ParticleSystem.EmitParams{
+                position=point,
+                velocity=new Vector3(Cos(angle)*1.7f,.65f+.4f*i,Sin(angle)*1.7f),
+                startSize=.031f,startLifetime=.11f+i*.009f,
+                startColor=clang?new Color(1,.76f,.29f):new Color(.64f,.09f,.035f)
+            };
+            sparks.Emit(pulse,1);
+        }
         if(result==Impact.Parry) Note("Parry",.61f);
         if(result==Impact.Break) Note(b.enemy?"Guard broken":"Defence broken",.75f);
         if(result==Impact.Kill){
@@ -295,7 +323,7 @@ public sealed class Keep : MonoBehaviour {
             }
         }
         if(noteTime>0) Label(note,w/2,h-91,18);
-        if(diagnostics) Label($"Frame {frame:F1} ms   CPU {cpu:F1}   GPU {(gpu>0?gpu.ToString("F1"):"n/a")}",w/2,81,13);
+        if(diagnostics) Label($"Frame {frame:F1} ms   p95 {p95:F1}   CPU {cpu:F1}   GPU {(gpu>0?gpu.ToString("F1"):"n/a")}",w/2,81,13);
         if(paused||finished){
             Fill(new Rect(0,0,w,h),new Color(.02f,.02f,.043f,.84f));
             Label("A S H E N   V O W",w/2,h*.31f);
