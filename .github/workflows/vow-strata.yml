@@ -1,4 +1,4 @@
-name: Vow Strata preflight
+name: Vow UE5 checks and Strata
 on:
   push:
     branches: [ue5/vow-grib]
@@ -8,7 +8,7 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
         with:
@@ -19,13 +19,18 @@ jobs:
           cd Unreal/Vow
           g++ -std=c++20 -Wall -Wextra -Werror Tests/opening.cpp -o "$RUNNER_TEMP/opening"
           "$RUNNER_TEMP/opening"
-      - name: Check public Strata API capabilities
+          python3 Tests/check_release.py
+      - name: Check sign-in configuration
+        env:
+          ADDRESS: ${{ secrets.STRATA_EMAIL }}
         run: |
-          python3 - <<'PY'
-          import urllib.request, json
-          with urllib.request.urlopen("https://strata-api.simplystream.com/v1/agent/surface", timeout=30) as response:
-              schema = json.load(response)
-          print("Surface keys", list(schema))
-          for key in ["remoteEdit", "quota", "artifacts"]:
-              print("Surface |", key, json.dumps(schema.get(key))[:7500].replace("::", ": :"))
-          PY
+          if [ -z "$ADDRESS" ]; then
+            echo '::warning::STRATA_EMAIL is missing. No email sent or build requested.'
+          else
+            echo 'VOW_READY=yes' >> "$GITHUB_ENV"
+          fi
+      - name: Request email approval and deploy Vow once
+        if: env.VOW_READY == 'yes' && startsWith(github.event.head_commit.message, 'deploy(vow):')
+        env:
+          STRATA_EMAIL: ${{ secrets.STRATA_EMAIL }}
+        run: python3 -u Unreal/Vow/Tools/strata.py
