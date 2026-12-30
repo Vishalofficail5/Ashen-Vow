@@ -1,0 +1,41 @@
+name: Vow UE5 checks and Strata
+on:
+  push:
+    branches: [ue5/vow-grib]
+    paths: ['Unreal/Vow/**', '.github/workflows/vow-strata.yml']
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: Unreal/Vow
+      - name: Test the opening and upload manifest
+        run: |
+          cd Unreal/Vow
+          g++ -std=c++20 -Wall -Wextra -Werror Tests/opening.cpp -o "$RUNNER_TEMP/opening"
+          "$RUNNER_TEMP/opening"
+          python3 Tests/check_release.py
+      - name: Check sign-in configuration
+        env:
+          DEPLOY: ${{ startsWith(github.event.head_commit.message, 'deploy(vow):') }}
+          ADDRESS: ${{ secrets.STRATA_EMAIL }}
+        run: |
+          if [ -z "$ADDRESS" ]; then
+            echo '::warning::STRATA_EMAIL is missing. No email sent or build requested.'
+            if [ "$DEPLOY" = true ]; then
+              echo '::error::Save STRATA_EMAIL in Actions secrets, then re-run this job.'
+              exit 1
+            fi
+          else
+            echo 'VOW_READY=yes' >> "$GITHUB_ENV"
+          fi
+      - name: Request email approval and deploy Vow once
+        if: env.VOW_READY == 'yes' && startsWith(github.event.head_commit.message, 'deploy(vow):')
+        env:
+          STRATA_EMAIL: ${{ secrets.STRATA_EMAIL }}
+        run: python3 -u Unreal/Vow/Tools/strata.py
