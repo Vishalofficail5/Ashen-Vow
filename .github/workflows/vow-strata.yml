@@ -22,10 +22,15 @@ jobs:
           python3 Tests/check_release.py
       - name: Check sign-in configuration
         env:
+          DEPLOY: ${{ startsWith(github.event.head_commit.message, 'deploy(vow):') }}
           ADDRESS: ${{ secrets.STRATA_EMAIL }}
         run: |
           if [ -z "$ADDRESS" ]; then
             echo '::warning::STRATA_EMAIL is missing. No email sent or build requested.'
+            if [ "$DEPLOY" = true ]; then
+              echo '::error::Save STRATA_EMAIL in Actions secrets, then re-run this job.'
+              exit 1
+            fi
           else
             echo 'VOW_READY=yes' >> "$GITHUB_ENV"
           fi

@@ -54,6 +54,8 @@ def links(data):
         url = urlsplit(value)
         if url.username or url.password or url.query or url.fragment or "@" in value:
             continue
+        if not (url.hostname or "").endswith((".simplystream.com", ".simplystream.dev", ".stratavcs.com")):
+            continue
         if re.fullmatch(r"[a-zA-Z0-9_-]+", name):
             print("Strata link", name, value)
 
