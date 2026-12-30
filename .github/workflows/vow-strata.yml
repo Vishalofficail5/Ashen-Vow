@@ -1,0 +1,30 @@
+name: Vow Strata preflight
+on:
+  push:
+    branches: [ue5/vow-grib]
+    paths: ['Unreal/Vow/**', '.github/workflows/vow-strata.yml']
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: Unreal/Vow
+      - name: Check opening if present
+        run: |
+          if test -f Unreal/Vow/Tests/opening.py; then
+            python3 Unreal/Vow/Tests/opening.py
+          fi
+      - name: Read the public Strata agent guide without credentials
+        run: |
+          curl --proto '=https' --max-time 30 --fail --silent --show-error https://strata-api.simplystream.com/v1/agent/guide -o "$RUNNER_TEMP/guide"
+          python3 - <<'PY'
+          import os, pathlib
+          guide = (pathlib.Path(os.environ["RUNNER_TEMP"]) / "guide").read_text()
+          for line in guide[:35000].splitlines():
+              print("Guide | " + line.replace("::", ": :"))
+          PY
