@@ -62,4 +62,34 @@ int main()
     for(int t=0;t<135;t++) g.tick({});
     assert(g.b[3].dealt && g.b[0].hp==HeroHP);
     std::cout<<"Gate edges, wall collision, cover and all six wind-ups passed\n";
+
+    Game play;
+    int mark=1;
+    double reached=0;
+    for(int tick=0;tick<60*160 && play.b[0].hp && play.b[3].hp;tick++)
+    {
+        Point player=play.b[0].p;
+        Input cmd{};
+        int id=play.b[1].hp?1:play.b[2].hp?2:3;
+        Point target=play.b[id].p-player;
+        if((id<3 && target.length()<8) || play.inside)
+        {
+            cmd.dir=target.unit();
+            if(target.length()<(id==3?3.6:2.6) && play.entry<=0 && play.phase<=0)
+                cmd.heavy=true;
+            if(play.b[0].hp<=64) cmd.heal=true;
+        }
+        else
+        {
+            while(mark<Sections && player.x>=Trail[mark].x-.08) ++mark;
+            cmd.dir=mark==Sections?Point{1,0}:(Trail[mark]-player).unit();
+            cmd.use=play.nearGate();
+        }
+        play.tick(cmd);
+        if(play.inside && reached==0) reached=play.time;
+    }
+    std::cerr<<"Live input simulation, gate "<<reached<<", total "<<play.time
+        <<", HP "<<play.b[0].hp<<", Grib "<<play.b[3].hp<<", X "<<play.b[0].p.x<<"\n";
+    assert(play.clear() && reached>=60 && reached<=90 && play.second);
+    assert(play.b[0].hp>0 && play.b[3].hp==0);
 }

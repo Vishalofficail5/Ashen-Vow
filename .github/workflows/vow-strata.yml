@@ -10,11 +10,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 75
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
           sparse-checkout: Unreal/Vow
-      - name: Check opening if present
+      - name: Test the opening and upload manifest
         run: |
           cd Unreal/Vow
           g++ -std=c++20 -Wall -Wextra -Werror Tests/opening.cpp -o "$RUNNER_TEMP/opening"

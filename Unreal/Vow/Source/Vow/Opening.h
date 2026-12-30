@@ -92,7 +92,7 @@ struct Game
             double w=Wall-r;
             if(p.x>Gate-.5-r)
             {
-                if(gateLift<1 || std::abs(p.y-10)>Gap-r) p.x=Gate-.5-r;
+                if(gateLift<1 || (b[0].p.x<=Gate-.5-Radius && std::abs(p.y-10)>Gap-r)) p.x=Gate-.5-r;
                 else w=Gap-r;
             }
             p.y=std::clamp(p.y,lane(p.x)-w,lane(p.x)+w);
@@ -216,7 +216,7 @@ struct Game
             e.attacking=true;
             e.timer=0;
             e.launch=e.p;
-            e.landing=clampWorld(b[0].p,GribRadius);
+            e.landing=boss?clampWorld(b[0].p,GribRadius):e.p;
             e.dealt=false;
             ++e.index;
         }
