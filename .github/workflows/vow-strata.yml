@@ -19,12 +19,13 @@ jobs:
           if test -f Unreal/Vow/Tests/opening.py; then
             python3 Unreal/Vow/Tests/opening.py
           fi
-      - name: Read the public Strata agent guide without credentials
+      - name: Check public Strata API capabilities
         run: |
-          curl --proto '=https' --max-time 30 --fail --silent --show-error https://strata-api.simplystream.com/v1/agent/guide -o "$RUNNER_TEMP/guide"
           python3 - <<'PY'
-          import os, pathlib
-          guide = (pathlib.Path(os.environ["RUNNER_TEMP"]) / "guide").read_text()
-          for line in guide[:35000].splitlines():
-              print("Guide | " + line.replace("::", ": :"))
+          import urllib.request, json
+          with urllib.request.urlopen("https://strata-api.simplystream.com/v1/agent/surface", timeout=30) as response:
+              schema = json.load(response)
+          print("Surface keys", list(schema))
+          for key in ["auth", "edit", "pipeline", "onboard", "links", "limits", "routes", "jobs", "mcp", "queue", "buildConfigs"]:
+              print("Surface |", key, json.dumps(schema.get(key))[:7500].replace("::", ": :"))
           PY
