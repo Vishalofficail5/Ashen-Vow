@@ -16,9 +16,9 @@ jobs:
           sparse-checkout: Unreal/Vow
       - name: Check opening if present
         run: |
-          if test -f Unreal/Vow/Tests/opening.py; then
-            python3 Unreal/Vow/Tests/opening.py
-          fi
+          cd Unreal/Vow
+          g++ -std=c++20 -Wall -Wextra -Werror Tests/opening.cpp -o "$RUNNER_TEMP/opening"
+          "$RUNNER_TEMP/opening"
       - name: Check public Strata API capabilities
         run: |
           python3 - <<'PY'
@@ -26,6 +26,6 @@ jobs:
           with urllib.request.urlopen("https://strata-api.simplystream.com/v1/agent/surface", timeout=30) as response:
               schema = json.load(response)
           print("Surface keys", list(schema))
-          for key in ["auth", "edit", "pipeline", "onboard", "links", "limits", "routes", "jobs", "mcp", "queue", "buildConfigs"]:
+          for key in ["remoteEdit", "quota", "artifacts"]:
               print("Surface |", key, json.dumps(schema.get(key))[:7500].replace("::", ": :"))
           PY
